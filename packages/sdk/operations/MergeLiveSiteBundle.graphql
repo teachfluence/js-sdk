@@ -1,0 +1,20 @@
+mutation SdkMergeLiveSiteBundle($input: MergeLiveSiteBundleInput!) {
+  mergeLiveSiteBundle(input: $input) {
+    siteBundle {
+      id
+      version
+      checkStatus
+    }
+    conflicts {
+      path
+      reason
+    }
+    takenFromLive
+    removed
+    userErrors {
+      code
+      field
+      message
+    }
+  }
+}

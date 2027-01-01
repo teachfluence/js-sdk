@@ -1,0 +1,12 @@
+mutation SdkCreateSiteBundleSourceUpload($input: SiteBundleSourceInput!) {
+  createSiteBundleSourceUpload(input: $input) {
+    uploadId
+    apiUrl
+    formFields
+    userErrors {
+      code
+      field
+      message
+    }
+  }
+}

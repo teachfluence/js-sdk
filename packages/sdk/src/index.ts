@@ -1,18 +1,9 @@
 /**
  * `@teachfluence/sdk` — build your own frontend on Teachfluence.
  *
- * SCOPE TODAY. Session reads and the site-deploy operations the CLI uses.
- *
- * CHECKOUT IS NOT HERE YET. An earlier draft of this package exported a
- * `CheckoutApi` naming a `createCheckoutSession` mutation — which does not
- * exist on the backend and never did. Shipping a headline API against a
- * resolver nobody wrote is worse than shipping without it: the types compile,
- * the docs read well, and the first customer to call it gets an opaque server
- * error. It returns when the mutation does.
- *
- * When it lands it will still be a HANDOFF, never a payment surface: checkout
- * spans three providers plus billing capture, promotions, gifting and Turkish
- * invoicing, and that is the most compliance-sensitive code on the platform.
+ * Checkout is a HANDOFF, never a payment surface: it spans three providers
+ * plus billing capture, promotions, gifting and Turkish invoicing, and that is
+ * the most compliance-sensitive code on the platform.
  * The customer owns everything up to the buy button.
  *
  * OPERATIONS. Every call names a published operation by id. The SDK cannot
@@ -32,6 +23,17 @@ export type {
   PersistedOperation,
   TeachfluenceClientOptions,
 } from './client.js';
+
+export { TeachfluenceSite } from './site.js';
+export type {
+  SiteCart,
+  SiteCartState,
+  SiteEnrollment,
+  SiteOrder,
+  SiteViewer,
+} from './site.js';
+
+export type { SupportIdentifyOptions } from './support.js';
 
 export {
   isUserError,

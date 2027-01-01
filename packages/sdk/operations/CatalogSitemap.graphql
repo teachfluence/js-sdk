@@ -1,0 +1,57 @@
+query SdkCatalogSitemap(
+  $organizationSlug: String!
+  $first: Int! = 100
+  $after: String
+  $entityType: GeneratedPageEntityType
+) {
+  organization(slug: $organizationSlug) {
+    id
+    allGeneratedPageUrls(
+      first: $first
+      after: $after
+      entityType: $entityType
+      indexableOnly: true
+    ) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        cursor
+        node {
+          path
+          lastModifiedAt
+          entity {
+            __typename
+            id
+            ... on Course {
+              slug
+            }
+            ... on CourseAcademicTerm {
+              slug
+            }
+            ... on Bundle {
+              slug
+            }
+            ... on LiveEvent {
+              slug
+            }
+            ... on DigitalProduct {
+              slug
+            }
+            ... on CoachingSession {
+              slug
+            }
+            ... on OrganizationMember {
+              memberSlug: slug
+            }
+            ... on Tag {
+              slug
+            }
+          }
+        }
+      }
+    }
+  }
+}

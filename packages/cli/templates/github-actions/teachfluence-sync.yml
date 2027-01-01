@@ -1,0 +1,35 @@
+name: Bring the live site into the repository
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: teachfluence-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+
+      - name: Open or update the pull request
+        run: npx --yes @teachfluence/cli@0.4.0 site sync --org your-org
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TEACHFLUENCE_SECRET_KEY: ${{ secrets.TEACHFLUENCE_READ_KEY }}

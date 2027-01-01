@@ -13,7 +13,6 @@ export class McpToolError extends Error {
   }
 }
 
-/** The backend's stateless 2026 MCP transport: one JSON-RPC call per request. */
 export async function callTool<T>(
   apiBase: string,
   accessToken: () => Promise<string>,
@@ -31,7 +30,7 @@ export async function callTool<T>(
           'io.modelcontextprotocol/clientCapabilities': {},
           'io.modelcontextprotocol/clientInfo': {
             name: 'teachfluence-cli',
-            version: '0.3.0',
+            version: '0.4.0',
           },
           'io.modelcontextprotocol/protocolVersion': PROTOCOL_VERSION,
         },
@@ -51,7 +50,6 @@ export async function callTool<T>(
   });
 
   if (!response.ok) {
-    // Never include the request (which has the bearer token) in diagnostics.
     throw new McpToolError(`${name} failed with HTTP ${response.status}.`);
   }
 

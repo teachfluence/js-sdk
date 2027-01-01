@@ -31,6 +31,76 @@ export type DripType =
   | 'DAYS_AFTER_ENROLLMENT'
   | 'AFTER_ITEM_COMPLETION';
 
+export type GeneratedPageEntityType =
+  | 'COURSE_ACADEMIC_TERM'
+  | 'COURSE'
+  | 'BUNDLE'
+  | 'TAG'
+  | 'ORGANIZATION_MEMBER'
+  | 'COACHING_SESSION'
+  | 'DIGITAL_PRODUCT'
+  | 'LIVE_EVENT'
+  | 'ORG_SUBSCRIPTION_PRODUCT'
+  | 'PHYSICAL_PRODUCT';
+
+export type CourseSortInput = {
+  field: CourseSortField;
+  direction?: SortDirection;
+};
+
+/** Fields available for sorting courses. */
+export type CourseSortField =
+  | 'TITLE'
+  | 'CREATED_AT'
+  | 'UPDATED_AT'
+  | 'OBJECT_INDEX';
+
+/** Sort direction for ordering results. */
+export type SortDirection =
+  | 'ASC'
+  | 'DESC';
+
+export type BundleSortInput = {
+  field: BundleSortField;
+  direction?: SortDirection;
+};
+
+/** Fields available for sorting bundles. */
+export type BundleSortField =
+  | 'TITLE'
+  | 'CREATED_AT'
+  | 'UPDATED_AT'
+  | 'OBJECT_INDEX'
+  | 'PRICE';
+
+export type LiveEventSortInput = {
+  field: LiveEventSortField;
+  direction?: SortDirection;
+};
+
+/** Fields available for sorting live events. */
+export type LiveEventSortField =
+  | 'TITLE'
+  | 'CREATED_AT'
+  | 'UPDATED_AT'
+  | 'OBJECT_INDEX';
+
+/** Ordering for an organization member listing. Defaults to the admin-defined display order, ascending. */
+export type OrganizationMemberSortInput = {
+  field?: OrganizationMemberSortField;
+  direction?: SortDirection;
+};
+
+/** Fields available for ordering organization members. MANUAL keeps the admin-defined display order; NAME orders alphabetically by given name, then last name. */
+export type OrganizationMemberSortField =
+  | 'MANUAL'
+  | 'NAME';
+
+/** A kind of product an organization listing of course terms can include. */
+export type CourseAcademicTermListingType =
+  | 'COURSE'
+  | 'LIVE_EVENT';
+
 /** Represents the order's status. */
 export type OrderStatus =
   /** The order is waiting for payment to be captured. */
@@ -61,7 +131,7 @@ export type PaymentInterval =
   | 'MONTHLY'
   | 'YEARLY';
 
-/** Time window for a community event list. UPCOMING covers events that have not finished yet, so an event that has started but not ended is still upcoming; PAST is its exact complement; ALL applies no time filter. */
+/** Time window for a community event list. UPCOMING covers events that have not finished yet, so an event that has started but not ended, or whose stated end passed less than the organization grace after the end ago, is still upcoming; PAST is its exact complement; ALL applies no time filter. */
 export type CommunityEventTimeframe =
   | 'UPCOMING'
   | 'PAST'
@@ -81,7 +151,9 @@ export type CommunityEventViewerRelation =
 export type FormPublishStatus =
   | 'PUBLIC'
   | 'PRIVATE'
-  | 'ARCHIVED';
+  | 'ARCHIVED'
+  /** Only signed-in members of the organization can open the form, also inside a lesson. No lesson is needed. */
+  | 'SIGNED_IN';
 
 export type FormType =
   | 'MARKETING'
@@ -122,7 +194,7 @@ export type UserErrorCode =
   | 'BUNDLE_NOT_PRICED'
   /** The organization does not offer email + password sign-in, so a password cannot be used or set for it. No password the viewer supplies succeeds, so do not offer a retry — point them at the sign-in methods the organization still accepts. */
   | 'PASSWORD_AUTH_DISABLED'
-  /** The viewer has no email address on their account, and this action needs one to identify them. Nothing they sent is wrong and repeating the request will not help, so do not offer a retry — tell them to add an email address to their account first. */
+  /** The viewer has no email address on their account, and this action needs one to identify them. Nothing they sent is wrong and repeating the request will not help, so do not offer a retry — tell them to add an email address to their account first. On acceptCrmIncoming it is at `email` instead: a lead becomes a contact only with an email address a team member entered, so ask for the address and send it. */
   | 'EMAIL_REQUIRED'
   /** The discount does not cover what it was asked to apply to, so nothing was changed rather than a discount being silently kept, dropped, or ignored. `params.reason` says which case it was — `MIN_ORDER_AMOUNT` (with `minOrderAmount` and `currency`, the total to reach), `MIN_ORDERABLE_COUNT` (with `minOrderableCount` and `eligibleItemCount`), `NOT_APPLICABLE_TO_ITEMS` for a coupon that covers none of the items ordered, `INACTIVE`, `NOT_STARTED` or `EXPIRED` for a discount that is not running right now, or `SUBSCRIPTION_PLAN_CHANGE` for a discount a subscriber already has that does not extend to the plan they are moving to. */
   | 'PROMOTION_NOT_APPLICABLE'
@@ -140,6 +212,14 @@ export type UserErrorCode =
   | 'SYNC_FAILED'
   /** The edit was saved, but part of the session's meeting setup could not be applied — a meeting that could not be shifted or cancelled to match, a verification or recording setting the host account cannot enforce. `message` names which. Returned alongside the updated result, so the saved change stands either way; whether anything can be done about the part that did not apply depends on which part it was, and a retry is not always it. */
   | 'ZOOM_SYNC_FAILED'
+  /** A webinar could not be set up because none of the connected Zoom accounts holds a Zoom Webinar licence, so nothing was created on Zoom. Adding the Webinars add-on to a connected account, or holding the session as a meeting, resolves it; retrying does not. */
+  | 'ZOOM_WEBINAR_LICENSE_REQUIRED'
+  /** A webinar could not be chosen because no connected Zoom account has granted the permissions webinars need, so nothing was saved or created. Reconnecting the Zoom account grants them; retrying does not. */
+  | 'ZOOM_WEBINAR_SCOPE_REQUIRED'
+  /** Your personal join link for a webinar is still being prepared: the meeting provider asked us to slow down, so the registration was queued instead of answered now. Nothing is wrong with the request or the account; trying again in a few seconds returns the link once the queued registration lands. */
+  | 'ZOOM_JOIN_LINK_PENDING'
+  /** A panelist change was asked for on a live session held as a Zoom meeting. Only a Zoom webinar has panelists, so nothing was changed on Zoom. Switching the session to a webinar first makes the change possible; retrying does not. */
+  | 'ZOOM_SESSION_NOT_WEBINAR'
   /** The meeting provider could not provide what the request needed just now — a meeting to create, or a join link to issue — so nothing was saved and nobody was admitted. Distinct from a sync failure, where the session itself saved and only its meeting lagged behind: here there is no result at all. Everything that produces it is transient — a provider outage, a rate limit, an expired token — so trying again shortly is the one thing that helps, and no change to the request makes any difference. */
   | 'MEETING_PROVISION_FAILED'
   /** Attendee verification could not be turned on, because the account hosting this session cannot enforce it — so nothing was saved and the setting is unchanged. The way forward is to host on an account that supports it, or to leave verification off; retrying changes nothing. */
@@ -238,7 +318,7 @@ export type UserErrorCode =
   | 'SIGN_IN_METHOD_UNAVAILABLE'
   /** The account is already watching on as many devices as the organization allows. `retryAfterSeconds` says when a slot frees up if the other device stops; the payload’s streamLimit carries the limit. */
   | 'CONCURRENT_STREAM_LIMIT'
-  /** The account is scheduled for deletion, so the sign-in was refused. `params.scheduledFor` says when it will be deleted. While it can still be cancelled, the payload’s accountDeletion carries a cancellation ticket when this way of signing in can cancel it; a sign-in link cannot, so sign in with an email code or password to get one. When a ticket could not be issued this time, `retryAfterSeconds` says when to repeat the sign-in. After cancelling, repeat the sign-in — the same code, link or password still works. */
+  /** The account is scheduled for deletion, so the sign-in was refused. `params.scheduledFor` says when it will be deleted. While it can still be cancelled, the payload’s accountDeletion carries a cancellation ticket when this way of signing in can cancel it; a sign-in link cannot, so sign in with an email code, a phone code or password to get one. When a ticket could not be issued this time, `retryAfterSeconds` says when to repeat the sign-in. After cancelling, repeat the sign-in — the same code, link or password still works. */
   | 'ACCOUNT_DELETION_PENDING'
   /** This action needs a recent sign-in. Request a confirmation code, then send the action again with it. */
   | 'REAUTHENTICATION_REQUIRED'
@@ -280,7 +360,7 @@ export type UserErrorCode =
   | 'TRANSACTIONAL_EMAIL_NOT_ALLOWED'
   /** The organization is in İYS mode and the recipient has not given the consent to its commercial emails that İYS mode requires (for a merchant audience: they withdrew it), so this marketing email was refused. Nothing was sent. The person has to agree first, for example through the organization's consent prompt or a signup form; retrying as-is cannot succeed. */
   | 'IYS_CONSENT_REQUIRED'
-  /** The student's subscription covers this coaching session but cannot fund a booking at this time. `params.reason` says which limit is in the way: WEEK_FULL or MONTH_FULL (the week's or month's included sessions are used up; `params.limit` is the cap and `params.windowEndsAt` when it resets — another week or month may still have room), OPEN_LIMIT (the student already holds as many upcoming subscription sessions as allowed; `params.unlocksAt` is when the next booking opens), or SUBSCRIPTION_ENDING (the subscription ends on `params.subscriptionEndsAt` and cannot fund a session after it). On a new booking a purchased session credit, if the student has one, is spent instead of refusing, so this means there was none; rescheduling a subscription-funded booking never falls back to a credit. */
+  /** The student's subscription covers this coaching session but cannot fund a booking at this time. `params.reason` says which limit is in the way: WEEK_FULL or MONTH_FULL (the week's or month's included sessions are used up; `params.limit` is the cap and `params.windowEndsAt` when it resets — another week or month may still have room), BILLING_PERIOD_FULL (the sessions included in the subscription's billing period are used up; `params.limit` is the cap and `params.windowEndsAt` when the subscription renews, null when that date is not known yet), ALLOWANCE_USED_UP (the sessions the subscription includes in total are used up and never renew; `params.limit` is the total), OPEN_LIMIT (the student already holds as many upcoming subscription sessions as allowed; `params.unlocksAt` is when the next booking opens), or SUBSCRIPTION_ENDING (the subscription ends on `params.subscriptionEndsAt` and cannot fund a session after it). On a new booking a purchased session credit, if the student has one, is spent instead of refusing, so this means there was none; rescheduling a subscription-funded booking never falls back to a credit. */
   | 'SUBSCRIPTION_BOOKING_LIMIT_REACHED'
   /** This card cannot pay in installments, or not in this many. `params.reason` says why: NOT_A_CREDIT_CARD (a debit card) or NO_INSTALLMENT_PROGRAM (the card belongs to no installment program) — the card cannot pay in installments at all; CARD_PROGRAM_MISMATCH — the installment was priced for a different program than the card's, so choose the installment option again; EXCEEDS_CARD_INSTALLMENT_LIMIT or EXCEEDS_PAYMENT_METHOD_INSTALLMENT_LIMIT — more installments than the card or the payment method allows, so fewer may work; CARD_NOT_VERIFIED or INSTALLMENT_LIMIT_NOT_VERIFIED — the card or its installments could not be checked just now (`field` then ends in `binNumber`), so trying again shortly may also work. A single payment is open to the same card in every case, so offer that instead of a retry. */
   | 'INSTALLMENTS_NOT_AVAILABLE'
@@ -332,16 +412,20 @@ export type UserErrorCode =
   | 'AI_CREDENTIAL_INVALID'
   /** The API key could not be checked with the AI provider right now: the provider was busy, did not answer in time, or refused the request for another reason (`params.reason`). Nothing was saved. Try again in a few minutes. */
   | 'AI_PROVIDER_UNAVAILABLE'
-  /** The assistant cannot answer, because the organization's AI is not set up or its key stopped working. Only the organization's administrators can fix this. When the payload returns your message as `userMessage`, it was kept and can be sent again with `retryMessageId` once they have; otherwise nothing was sent. */
+  /** The assistant cannot answer, because the organization's AI is turned off, is not set up or its key stopped working. Only the organization's administrators can fix this. When the payload returns your message as `userMessage`, it was kept and can be sent again with `retryMessageId` once they have; otherwise nothing was sent. */
   | 'AI_ASSISTANT_UNAVAILABLE'
   /** The AI provider is busy or did not answer in time. Nothing was answered; try again in a moment. */
   | 'AI_ASSISTANT_BUSY'
-  /** A monthly message limit is used up, and `params` says which one. Nothing was sent. The limit starts again next month, or an administrator can raise it. */
+  /** A message limit is used up, and `params.reason` says which one. Nothing was sent. The monthly limits (MEMBER on the community assistant, ORG_CAP, PLATFORM_ALLOWANCE) start again next month or an administrator can raise them; the site assistant's daily limits (VISITOR, MEMBER, ORG_VISITOR_CAP) start again at the organization's local midnight. */
   | 'AI_MESSAGE_LIMIT_REACHED'
   /** The assistant was asked about a course the person cannot open. Nothing was sent. Ask about a course they have access to. */
   | 'AI_COURSE_NOT_ACCESSIBLE'
   /** The assistant's instructions contain text that tries to override its rules. Nothing was saved. Rephrase the instructions. */
   | 'AI_PROMPT_REJECTED'
+  /** The question tries to override the assistant's rules. Nothing was sent, kept or counted. Rephrase the question. */
+  | 'AI_QUESTION_REJECTED'
+  /** The organization lets only signed-in members ask its assistant, and the visitor is not signed in. Nothing was sent, kept or counted. Offer sign-in, then send the question again. */
+  | 'AI_SIGN_IN_REQUIRED'
   /** The member has not yet agreed to what this tool receives about them, or it has changed since they did. Nothing was opened. Show what the tool receives, record the agreement, then open it again; `params.disclosureVersion` is the version to agree to. */
   | 'TOOL_ACKNOWLEDGEMENT_REQUIRED'
   /** This organization requires single sign-on for the address used or the change asked for. When a sign-on url is returned alongside this error, send the person there rather than offering another sign-in method. Retrying the same way will refuse again. */
@@ -361,7 +445,185 @@ export type UserErrorCode =
   /** The recipient has unsubscribed from, or never signed up for, this kind of email, so nothing was sent. Send it to a different address; retrying with the same one cannot succeed. */
   | 'RECIPIENT_UNSUBSCRIBED'
   /** This address cannot receive email from the organization — for example, earlier mail to it bounced or was reported as spam, or it is unsubscribed from everything or blocked — so nothing was sent. Send it to a different address; retrying with the same one cannot succeed. */
-  | 'RECIPIENT_SUPPRESSED';
+  | 'RECIPIENT_SUPPRESSED'
+  /** The campaign was paused automatically because too many of its emails bounced or were reported as spam, so it was not resumed and nothing was sent. Sending more to the same list can get the organization's email blocked. Invalid addresses and recipients who reported spam are already blocked from further email, and resuming sends to the remaining recipients the campaign had when sending started. To leave out more people, add their addresses to the organization's do-not-email list first, or end the send and send a new campaign to a cleaned list. Resume again with the acknowledgement that the automatic pause was reviewed; retrying as-is cannot succeed. */
+  | 'DELIVERABILITY_PAUSE_NOT_ACKNOWLEDGED'
+  /** The organization's bulk email sending is on hold because too many of its recent emails bounced or were reported as spam, so the campaign was not sent, scheduled or resumed, or the CRM outreach email was not sent. Campaigns, marketing automation emails and CRM outreach emails stay stopped until Teachfluence reviews the organization's sending and lifts the hold; account emails such as login codes, receipts and course access, emails to the organization's own staff and checkout reminders to buyers keep going. Retrying cannot succeed until the hold is lifted. */
+  | 'EMAIL_SENDING_ON_HOLD'
+  /** The email address's domain does not exist or does not accept email, so nothing was saved or sent. Correct the address and try again. When the address looks like a misspelling of a well-known email provider, `params.suggestion` carries the likely intended address. */
+  | 'EMAIL_DOMAIN_UNDELIVERABLE'
+  /** A colour was not a hex colour such as #e11d48 (three or six hex digits after #). Nothing was saved. The field path names the colour; pick a hex value for it and save again. */
+  | 'INVALID_COLOR'
+  /** This post was made before posts were built from uploaded images, so it cannot be edited. Nothing was saved. It can still be viewed, and its publications managed; to change it, create a new post. */
+  | 'SOCIAL_POST_LEGACY'
+  /** This post is archived, so it cannot be changed. Nothing was saved. */
+  | 'SOCIAL_POST_ARCHIVED'
+  /** The post is being published to Instagram right now, so it cannot be changed. Nothing was saved; the same change can be made once that publication has finished or failed. */
+  | 'SOCIAL_POST_PUBLISH_IN_PROGRESS'
+  /** Posting to Instagram is not open for this organization yet. Nothing was saved or published. It opens once Meta approves publishing; existing posts can still be viewed and scheduled ones cancelled. */
+  | 'SOCIAL_POST_PUBLISHING_UNAVAILABLE'
+  /** The visitor has to leave their email (a name is optional) before sending another message in this support chat, or before starting a new one, so nothing was sent. `params.reason` is REQUIRED: the organization asks every visitor for it. Show the contact form, save it with updateSupportVisitorContact, then send the message again. */
+  | 'CONTACT_REQUIRED'
+  /** The meeting would have no contact attendee and no company, so it would not appear on any customer record and nothing was saved. Name at least one attendee who is a contact (or allow creating missing contacts), or give the company the meeting was with. */
+  | 'NO_CONTACT'
+  /** The organization already has a published legal document of this kind, and a kind such as the distance sales agreement or the privacy notice can have only one, so nothing was saved. Archive or unpublish the other document first, or keep this one as a draft. */
+  | 'LEGAL_DOCUMENT_KIND_ALREADY_PUBLISHED'
+  /** A legal document of this kind can never be required, so nothing was saved: a privacy notice is information, explicit and marketing consent must be freely given, and the sales texts are accepted with each order. Save it as not required. */
+  | 'LEGAL_DOCUMENT_KIND_CANNOT_BE_REQUIRED'
+  /** This kind of seller does not have this field, so nothing was saved: a content creator selling under the income tax exemption has no MERSİS number, tax number or tax office. Leave the field empty, or choose the kind of seller the organization is. */
+  | 'SELLER_PROFILE_FIELD_NOT_ALLOWED'
+  /** The seller profile is missing details its sales documents print, so nothing was changed: sales documents cannot be enforced for an organization with an incomplete seller profile, and while they are enforced the profile cannot be saved incomplete. Fill in the fields named, then try again. */
+  | 'SELLER_PROFILE_INCOMPLETE'
+  /** The order was not paid: the seller requires the buyer to read its pre-information form and accept its distance sales contract first. Show the order’s sales documents, have the buyer tick the confirmation, and pay again with its confirmation. */
+  | 'SALES_DOCUMENTS_NOT_CONFIRMED'
+  /** The order was not paid: its sales documents changed after the buyer confirmed them, for example because a price or the seller’s details changed. Show the order’s sales documents again, have the buyer confirm them, and pay again with the new confirmation. */
+  | 'SALES_DOCUMENTS_CHANGED'
+  /** The order was not paid: its sales documents cannot be prepared, for example because a product on it is no longer sold or the buyer’s name is missing. Check the order’s products and the buyer’s details, then try again. */
+  | 'SALES_DOCUMENTS_UNAVAILABLE'
+  /** This document is required to use the organization, so the acceptance was not withdrawn. Only an optional document can be withdrawn. */
+  | 'LEGAL_DOCUMENT_REQUIRED'
+  /** That certificate was revoked by the course admin and cannot be claimed again. */
+  | 'CERTIFICATE_REVOKED'
+  /** The organization's plan does not allow more of this, so nothing was changed. `params.key` names the limit (a PlanLimit), `params.limit` is the allowance and `params.used` what is already used; `params.requiredTier` is the cheapest plan that allows more, or null when no plan does. Nothing already published or created is affected. Show an upgrade prompt naming that plan; retrying as-is cannot succeed. */
+  | 'PLAN_LIMIT_REACHED'
+  /** The organization's plan does not include this capability, so nothing was changed. `params.feature` names it (a PlanFeature) and `params.requiredTier` is the cheapest plan that includes it, or null when Teachfluence switched it off for this organization. Distinct from MODULE_DISABLED: upgrading, not a setting, unlocks it. */
+  | 'PLAN_FEATURE_REQUIRED'
+  /** The school's monthly video viewing quota is used up on the Free plan, so the video does not play. Playback resumes when the period renews or the school upgrades; retrying before then cannot succeed. */
+  | 'VIDEO_TRAFFIC_QUOTA_REACHED'
+  /** This organization lets its learners sign in only with their company account. Nothing was sent and no one was signed in. Send the person to `params.ssoStartPath` (a path on this API) instead of offering another sign-in method; retrying the same way will refuse again. */
+  | 'STUDENT_SSO_REQUIRED'
+  /** The gift has already been redeemed, so its recipient cannot be changed and its email is not sent again. Nothing was changed. */
+  | 'GIFT_ALREADY_REDEEMED'
+  /** The purchase that paid for the gift was refunded, so the gift can no longer be redeemed and nothing was changed or sent. */
+  | 'GIFT_REVOKED'
+  /** The order the gift belongs to has not been paid yet, so nothing was changed or sent. The gift email goes out when the order is paid. */
+  | 'GIFT_NOT_PAID'
+  /** The gift is not delivered by email (the buyer shares its link themselves), or it has no recipient email address, so no email was sent. */
+  | 'GIFT_NOT_EMAIL_DELIVERY'
+  /** The gift's new recipient was SAVED, but its gift email was not sent — it could not be queued, or the gift's hourly email limit was reached (then `retryAfterSeconds` says when it frees up). Returned alongside the updated gift or gifted subscription, never instead of it: send the email again later rather than repeating the change, which would issue yet another redemption link. */
+  | 'GIFT_NOTIFICATION_NOT_SENT'
+  /** This organization does not offer sign-in with a code sent to the phone, so no code was sent. Offer the other sign-in methods instead; retrying will refuse again. */
+  | 'PHONE_SIGN_IN_DISABLED'
+  /** The organization has sent as many sign-in codes by SMS as it may today, so no code was sent. Offer WhatsApp, which is not limited this way, or try SMS again tomorrow. */
+  | 'SMS_DAILY_LIMIT_REACHED'
+  /** Sign-in codes by SMS reach Turkish mobile numbers only, so no code was sent to this number. Offer WhatsApp instead. */
+  | 'SMS_NOT_SUPPORTED_FOR_NUMBER'
+  /** The sign-in code could not be sent to this number, so there is no code to enter. Safe to retry after a short wait; if it keeps failing, offer another channel or another sign-in method. */
+  | 'SIGN_IN_CODE_DELIVERY_FAILED'
+  /** This organization does not have sign-in codes sent to phone numbers outside Turkey, so no code was sent to this number. Offer sign-in with a code sent to the email address instead; retrying with this number will refuse again unless the organization changes the setting. */
+  | 'PHONE_SIGN_IN_ABROAD_DISABLED'
+  /** The phone number is on more than one learner account of this organization, so the code signed no one in. The code is used up. Ask the person to contact the organization, which can merge the accounts; retrying will refuse again. */
+  | 'PHONE_MATCHES_SEVERAL_STUDENTS'
+  /** The signed-in learner already has an email address, so nothing was sent or changed. Changing an existing address is done by the organization; retrying will refuse again. */
+  | 'EMAIL_ALREADY_PROVIDED'
+  /** The code was right, but another learner account of this organization already has this email address, so it was not added. The code is used up. Ask the person to contact the organization, which can merge the two accounts, or to add a different address. */
+  | 'EMAIL_BELONGS_TO_ANOTHER_STUDENT'
+  /** This organization lets its learners sign in only with a code sent to their phone. Nothing was sent and no one was signed in. Offer the phone sign-in instead; retrying the same way will refuse again. */
+  | 'PHONE_SIGN_IN_REQUIRED'
+  /** Learners cannot be required to sign in only with a phone code and only with their company account at the same time, so nothing was saved. Turn the other requirement off first. */
+  | 'PHONE_SIGN_IN_CONFLICTS_WITH_SSO'
+  /** The code was right, but another learner account of this organization has already confirmed this phone number, so it was not added. The code is used up. Ask the person to contact the organization, which can merge the two accounts, or to confirm a different number. */
+  | 'PHONE_BELONGS_TO_ANOTHER_STUDENT'
+  /** The organization has no WhatsApp number connected, so sign-in codes cannot be sent from its own number and nothing was saved. Connect a WhatsApp number first, then turn the setting on again. */
+  | 'WHATSAPP_NOT_CONNECTED'
+  /** This support contact did not write signed in with a Teachfluence account, so no student was created. Convert an anonymous visitor from the lead inbox, or link them to an existing student; a contact who is already a student needs nothing. */
+  | 'WRONG_KIND'
+  /** This support contact is already linked to a student, so nothing was changed. Open that student from the contact instead. */
+  | 'ALREADY_LINKED'
+  /** The buyer already owns this product, so the cart was not changed. Point them to the content they own. Buying it as a gift for someone else is still accepted. */
+  | 'ALREADY_OWNED'
+  /** A lifetime plan cannot be bought as a recurring gift, so nothing was created. Choose a plan that renews every period, or buy the lifetime plan as a one-time gift. */
+  | 'GIFT_NOT_RECURRING'
+  /** The recipient email is the buyer’s own, so nothing was created. Leave out the gift to subscribe yourself, or enter someone else’s email. */
+  | 'GIFT_TO_SELF'
+  /** The recipient already has a subscription to this product, or a checkout for it in progress, so nothing was created. They must end it before they can receive this one as a gift. */
+  | 'GIFT_RECIPIENT_ALREADY_SUBSCRIBED'
+  /** This plan starts with a free trial, and a recurring gift is charged from its first period, so nothing was created. Choose a plan without a trial. */
+  | 'GIFT_TRIAL_NOT_SUPPORTED'
+  /** This subscription is a gift that someone else pays for, so its plan, renewal date and pauses cannot be changed. Nothing was changed. It can still be cancelled. */
+  | 'GIFT_CHANGE_NOT_SUPPORTED'
+  /** The chosen payment method cannot pay for a gift that renews every period, so nothing was created. Choose another payment method, or buy a one-time gift. */
+  | 'GIFT_PAYMENT_METHOD_NOT_SUPPORTED'
+  /** The buyer paid for an earlier order with a discount code that does not allow buying its products as gifts, and this product is one of them, so it was not made a gift. The message can be shown to the buyer as is. The product can still be bought for themselves. Returned only to the signed-in buyer; when the buyer is known only by an email typed at checkout, the refusal is a CONFLICT that does not say why. */
+  | 'GIFT_BLOCKED_BY_PROMOTION'
+  /** More than one ticket was asked for on a line that sells one at a time: the product does not sell several tickets, or the line is a gift. Ask for one ticket instead. */
+  | 'MULTIPLE_TICKETS_NOT_ALLOWED'
+  /** The community does not allow quoting a message in a space chat room, so nothing was sent. Reply in the message's thread instead, or send the message without the quote. Retrying as-is cannot succeed. */
+  | 'QUOTE_REPLIES_DISABLED'
+  /** The community has the typing indicator turned off, so nobody was told you are typing. Stop sending typing updates; retrying cannot succeed until an administrator turns it back on. */
+  | 'TYPING_INDICATOR_DISABLED'
+  /** The community has questions and answers turned off, so votes and accepted answers are refused and nothing was changed. Retrying cannot succeed until an administrator turns questions on. */
+  | 'COMMUNITY_QUESTIONS_DISABLED'
+  /** The live room of the space has as many people as it can take. Joining can succeed once someone leaves. */
+  | 'HUDDLE_FULL'
+  /** Live rooms cannot be started or joined right now. Nothing was started; trying again later can succeed. */
+  | 'HUDDLE_UNAVAILABLE'
+  /** A moderator removed you from this live room, so you cannot rejoin it. A later room in the same space can be joined. */
+  | 'REMOVED_FROM_HUDDLE'
+  /** Nothing was created: the Teachfluence agreement boxes were not both ticked. Have the person tick the contract box and the special clauses box, then try again. */
+  | 'PLATFORM_AGREEMENT_NOT_ACCEPTED'
+  /** Nothing was created: a Teachfluence legal document changed after it was shown, so the versions sent are not the current ones. Show the documents again from `platformAgreementSet`, have the person accept them, and send the new versions. `params.current` lists the current slugs and versions. */
+  | 'PLATFORM_AGREEMENT_VERSION_STALE'
+  /** Nothing was created: a Teachfluence legal document this acceptance needs is not published, so no acceptance can be recorded. Retrying does not help until it is published. `params.missingSlugs` names the documents. */
+  | 'PLATFORM_AGREEMENT_UNAVAILABLE'
+  /** The space chosen as the destination does not exist in this community, or you cannot moderate it. Moving needs moderation rights on both the space the item is in and the destination; pick a space you moderate. */
+  | 'COMMUNITY_MOVE_TARGET_NOT_ALLOWED'
+  /** The destination space is archived, so nothing can be moved into it. Restoring the space, or choosing another one, lifts this. */
+  | 'COMMUNITY_MOVE_TARGET_ARCHIVED'
+  /** The destination space has chat turned off, so the item cannot become a chat message there. Turn chat on for that space, or move the item as a post. */
+  | 'COMMUNITY_MOVE_TARGET_CHAT_OFF'
+  /** The item is already where it would be moved to: the same space for a post, or the same room for a chat message. Choose another space or room. */
+  | 'COMMUNITY_MOVE_SAME_PLACE'
+  /** This item cannot be moved: only a published post, or a chat message that is neither a reply in a thread nor in an event's chat, can be. A scheduled post, a post awaiting approval or a rejected one, and a deleted item are refused. A chat message brought in by a chat import, or one with imported thread replies, cannot become a post, since a post cannot keep the imported author's name; it can still move to a chat room. */
+  | 'COMMUNITY_MOVE_ITEM_NOT_MOVABLE'
+  /** The item has more replies than one move can carry. `params.limit` is that number. Nothing was moved. */
+  | 'COMMUNITY_MOVE_TOO_MANY_REPLIES'
+  /** A chat message moved as a post needs a title, and none was given. Nothing was moved; ask for a title and move it again. */
+  | 'COMMUNITY_MOVE_TITLE_REQUIRED'
+  /** This deleted post or chat message was moved by a moderator to another space or room, so it cannot be restored here: that would show it twice. Nothing was restored; open it where it was moved to. */
+  | 'COMMUNITY_RESTORE_MOVED_OUT'
+  /** YouTube refused the API key, so the channel was not connected and nothing was saved. `params.reason` says how: KEY_REJECTED (the key is wrong or deleted), API_NOT_ENABLED (YouTube Data API v3 is not turned on in the key's Google Cloud project) or KEY_RESTRICTED (the key's restrictions do not allow this server). Fix the key in Google Cloud and enter it again. */
+  | 'YOUTUBE_API_KEY_INVALID'
+  /** YouTube has no channel with this @handle or id, so nothing was saved. Check the channel and try again. */
+  | 'YOUTUBE_CHANNEL_NOT_FOUND'
+  /** YouTube could not be asked right now, so the channel was not connected and nothing was saved. `params.reason` is QUOTA_EXCEEDED (the key has used its daily YouTube quota; it resets at midnight Pacific time) or UNAVAILABLE (YouTube did not answer). Try again later. */
+  | 'YOUTUBE_API_UNAVAILABLE'
+  /** The promotion is switched off, or (redeemed by its id from a campaign link) its "redeemable by link" switch is off. Nothing was charged; the campaign is over unless an administrator switches it back on. */
+  | 'PROMOTION_DISABLED'
+  /** The promotion's start date has not come yet. Nothing was charged; it can be used from the start date on. */
+  | 'PROMOTION_NOT_STARTED'
+  /** The promotion's end date has passed. Nothing was charged; it cannot be used any more. */
+  | 'PROMOTION_ENDED'
+  /** The promotion has been used as many times as it allows in total. Nothing was charged; it cannot be used any more. */
+  | 'PROMOTION_EXHAUSTED'
+  /** The promotion is only for a brand-new site opened in its own sign-up flow, and this site is an existing one (it was not opened through that flow, or it has subscribed before). Nothing was charged. */
+  | 'PROMOTION_EXISTING_SITE'
+  /** The course's access has already ended, so accepting this invitation would give no access. Nothing was saved and the invitation stays open; ask the school for an invitation with an end date. */
+  | 'COURSE_ACCESS_ENDED'
+  /** A reply the contact can see can be edited only for a while after it was sent, and that time has passed. `params.windowMinutes` is how long it lasts. Nothing was changed; the reply can still be deleted, or corrected in a new message. */
+  | 'SUPPORT_MESSAGE_EDIT_WINDOW_CLOSED'
+  /** This reply already left the platform on a channel that cannot take it back (email, WhatsApp, Instagram or Facebook), so it cannot be edited or deleted. Nothing was changed; send a correction as a new message. */
+  | 'SUPPORT_MESSAGE_CHANNEL_UNSUPPORTED'
+  /** This cart line cannot be a corporate gift: it is not a gift, or its product is not a course, digital product, live event, bundle or membership plan. An email gift of one of those takes a recipient list, and a link gift of one of those takes a quantity. createOrder also returns it when gift details (isGift or gifts) are sent for a cart that holds a corporate gift line; place that order without them. It also returns it for a corporate gift sent by email that would cost nothing (remove the discount from it, or send it by link), and for a cart whose corporate gifts add up to more than one order takes (send the rest in another order). */
+  | 'BULK_GIFT_NOT_AVAILABLE'
+  /** A corporate gift line in the cart has no recipients yet, so the order was not created, or its message was not saved. Add recipients to the line, or remove it. */
+  | 'GIFT_RECIPIENTS_REQUIRED'
+  /** Lead, Prospect, Trial, Customer and Repeat customer are set automatically from the contact's purchases, trials and demos, so they cannot be chosen by hand. Nothing was changed; choose At risk, Churned or VIP, or switch the stage back to automatic. */
+  | 'LIFECYCLE_STAGE_AUTOMATIC'
+  /** This gift line is delivered by link, so it takes a number of gift links (its quantity), not a recipient list. Set the line’s quantity, or switch it to email delivery to send it to a list of recipients. */
+  | 'LINK_GIFT_TAKES_QUANTITY'
+  /** The organization's plan was terminated for non-payment, and its data exports closed 30 days later. `params.exportsClosedAt` is when they closed. Nothing was exported; reopening the organization opens exports again. */
+  | 'EXPORT_WINDOW_CLOSED'
+  /** No personal join link was issued because the student's email address is the host or a panelist of this webinar, and the meeting provider gives those people their own link instead of an attendee one. The remedy is joining with the link it e-mailed them, or removing them as a panelist; retrying does not help. */
+  | 'ZOOM_WEBINAR_HOST_OR_PANELIST'
+  /** The automation cannot be active, because one of its triggers needs an item it does not name (a tag, a form, a course and so on) and would never fire. Nothing was changed; choose the item, or keep the automation as a draft. `params.triggerType` and `params.missingScope` say which. */
+  | 'AUTOMATION_TRIGGER_SCOPE_MISSING'
+  /** The date chosen for the automation to start has already passed, so it would never start. Nothing was changed; choose a new date. `params.date`, `params.time` and `params.timeZone` name the date that passed. */
+  | 'AUTOMATION_TRIGGER_DATE_PASSED'
+  /** Who can enter this space was changed by someone else after you loaded it, so nothing was saved. Load the current rule, show it, and let the person decide again. Sending the same request again is refused again. */
+  | 'COMMUNITY_SPACE_ACCESS_CHANGED'
+  /** The change would let every signed-in person of the organization into this space, which is not open to everyone now, so nothing was saved. Ask the person to confirm, then send the request again with the confirmation. */
+  | 'COMMUNITY_SPACE_OPENS_TO_EVERYONE';
 
 /** The channel through which the OTP will be sent to the user for verification. */
 export type OtpChannel =
@@ -382,7 +644,9 @@ export type StudentOrgSubscriptionStatus =
   /** User canceled (access continues until period end if cancelAtPeriodEnd) */
   | 'CANCELED'
   /** Grace period ended or subscription ended */
-  | 'EXPIRED';
+  | 'EXPIRED'
+  /** The school cannot sell right now (its sales are stopped or it is archived), so no payment is taken; the member keeps the access they had; the subscription resumes by itself, with the paused time added to its dates. */
+  | 'PAUSED';
 
 /** Where one membership stands in the space it belongs to. */
 export type CommunitySpaceMemberStatus =
@@ -406,12 +670,23 @@ export type DeviceAttestationProvider =
   /** The machine identifier of a computer. Recorded, but it proves nothing. */
   | 'MACHINE_ID';
 
+/** Type of access duration for a course academic term */
+export type CourseAccessType =
+  | 'INFINITE'
+  | 'FIXED_DATE'
+  | 'DURATION';
+
 /** How the gift will be delivered to the recipient */
 export type GiftDeliveryMethod =
   /** Send gift notification email to the recipient with redemption link */
   | 'EMAIL'
   /** Generate a shareable redemption link for the purchaser to share manually */
   | 'LINK';
+
+export type CourseInstructorRole =
+  | 'ADMIN'
+  | 'INSTRUCTOR'
+  | 'ASSISTANT';
 
 /** The source of access for a student to a course academic term */
 export type CourseAcademicTermStudentAccessSource =
@@ -526,12 +801,13 @@ export type CommunityPostSortOrder =
   | 'LAST_ACTIVITY_DESC'
   | 'COMMENT_COUNT_DESC';
 
-/** Moderation state of community content. AUTO_APPROVED: published without review. APPROVED: published by a reviewer. PENDING: awaiting review, visible only to its author and moderators. REJECTED: declined by a reviewer, visible only to its author and moderators. */
+/** Moderation state of community content. AUTO_APPROVED: published without review. APPROVED: published by a reviewer. PENDING: awaiting review, visible only to its author and moderators. REJECTED: declined by a reviewer, visible only to its author and moderators. SCHEDULED: a post set to publish at a later time, visible only to its author and the space moderators until then; when it publishes it becomes AUTO_APPROVED, or PENDING where posts are reviewed first. */
 export type CommunityModerationStatus =
   | 'AUTO_APPROVED'
   | 'APPROVED'
   | 'PENDING'
-  | 'REJECTED';
+  | 'REJECTED'
+  | 'SCHEDULED';
 
 /** REGULAR: a member post. ANNOUNCEMENT: a highlighted post that only space moderators and organization staff can create. */
 export type CommunityPostType =
@@ -846,6 +1122,8 @@ export type RequestStudentPasswordResetInput = {
   organizationId: string | number;
   /** The email address of the student account. */
   email: string;
+  /** What the student asked for. SETUP sends a "create your password" link to a student who has no password yet, and the usual reset link to one who has. Defaults to RESET. */
+  purpose?: PasswordTokenPurpose | null | undefined;
 };
 
 export type ResetStudentPasswordInput = {
@@ -882,12 +1160,16 @@ export type AddCartOrderableInput = {
   formSessionId?: string | number | null | undefined;
   /** Identifier of the browsing session this cart was created in. */
   browsingSessionId?: string | null | undefined;
+  /** The currency the buyer is shopping in. The item must have a price in it, and a cart that already holds items in another currency refuses it (switch the cart with updateCartCurrency first); an empty cart takes it. When null, the cart keeps its currency, and a cart without one takes the currency of the item's price in the organization's preferred currency. */
+  currency?: Currency | null | undefined;
   /** Where the buyer found this product, when they added it from a recommendation: MANUAL or AUTOMATIC, as the recommendation reported it. Leave empty for any other add. ORDER_BUMP is refused. */
   source?: RecommendationSource | null | undefined;
   /** Where the recommendation was shown, as the recommendation reported it. Recorded only together with source; a value that does not fit is ignored, never refused. */
   placement?: RecommendationRailPlacement | null | undefined;
   /** Why the product was recommended, as the recommendation reported it. Recorded only together with source; a value that does not fit is ignored, never refused. */
   strategy?: RecommendationStrategy | null | undefined;
+  /** How many tickets this line buys, from 1 to 10. Defaults to 1. More than one is accepted only for a product that sells several tickets, and never for a gift. */
+  quantity?: number | null | undefined;
 };
 
 export type GiftDetailsInput = {
@@ -999,6 +1281,8 @@ export type CreateOrderInput = {
   placement?: RecommendationRailPlacement | null | undefined;
   /** Why the product was recommended, as the recommendation reported it. Recorded only together with source; a value that does not fit is ignored, never refused. */
   strategy?: RecommendationStrategy | null | undefined;
+  /** How many tickets to buy when orderableId names a live event, course or digital product that allows several tickets. Defaults to 1. */
+  quantity?: number | null | undefined;
 };
 
 export type GiftRecipientInput = {
@@ -1054,6 +1338,15 @@ export type UpdateCourseItemProgressInput = {
   completed?: boolean | null | undefined;
   /** Progress between 0 and 1. A 0 sent without `completed` only marks the item as started: it never lowers progress already recorded. Send `completed: false` with it to reset the item. */
   progress?: number | null | undefined;
+  /** The parts of a lesson video played since the previous write, in seconds, at most 50 ranges. A seek ends a range. Recorded only for students on a lesson with a video; clamped to the video length, and the watch record cannot be credited more playback than the time since its earlier writes allows. Omit it to leave the watch record unchanged. */
+  watchedRanges?: Array<WatchedRangeInput> | null | undefined;
+};
+
+export type WatchedRangeInput = {
+  /** Where the played range starts, in seconds of the video. */
+  startSeconds: number;
+  /** Where the played range ends, in seconds of the video. */
+  endSeconds: number;
 };
 
 export type CreateDraftAssignmentSubmissionInput = {
@@ -1077,6 +1370,7 @@ export type SubmitAssignmentSubmissionInput = {
 export type SubmitQuizInput = {
   quizId: string | number;
   courseId?: string | number | null | undefined;
+  /** The lesson (course item) the quiz is answered in. Without inVideoQuizId, the lesson whose quiz this is. With inVideoQuizId, the lesson whose video shows the question: it must show that video and be reachable by the student, and it is recorded on the answer. Optional with inVideoQuizId. */
   itemId?: string | number | null | undefined;
   inVideoQuizId?: string | number | null | undefined;
   startedAt: string;
@@ -1089,6 +1383,8 @@ export type CommunityAttachmentInput = {
   sizeBytes: number;
   fileName: string;
   contentType: string;
+  /** For a voice recording only: its length in whole seconds, from 1 to 14400, as the recording device reports it. Refused on any other file. Omit it when the length is not known. */
+  durationSeconds?: number | null | undefined;
 };
 
 export type CreateCommunityAttachmentUploadInput = {
@@ -1120,6 +1416,10 @@ export type CreateCommunityPostInput = {
   attachments?: Array<CommunityAttachmentInput> | null | undefined;
   /** Topics to tag the post with, at most 3, all from the space the post is in. */
   topicIds?: Array<string | number> | null | undefined;
+  /** Publish the post later, at this time. Until then only its author and the space moderators see it, and nobody is notified. Only space moderators and organization staff may schedule a post; a time that has already passed publishes it now. At most 365 days ahead. */
+  scheduledAt?: string | null | undefined;
+  /** A poll to publish with the post. A poll can only be added when the post is created. */
+  poll?: CommunityPostPollInput | null | undefined;
 };
 
 export type UpdateCommunityPostInput = {
@@ -1129,6 +1429,8 @@ export type UpdateCommunityPostInput = {
   title?: CommunityPostTitleInput | null | undefined;
   /** The post's topics from now on, at most 3, all from the space the post is in. Replaces the current topics; an empty list removes them all. Omit to keep the current topics. */
   topicIds?: Array<string | number> | null | undefined;
+  /** Changes to the post's poll. The question and the end time can change at any time; the options only until someone votes. Omit to keep the poll as it is. */
+  poll?: UpdateCommunityPostPollInput | null | undefined;
 };
 
 /** The input when updating a community post title. Input type is used to allow for partial updates. Value will not be updated if input is null. Set value to null to clear the title. */
@@ -1200,6 +1502,8 @@ export type GetAttachmentUrlInput = {
   liveEventId?: string | number | null | undefined;
   /** The form submission this attachment was uploaded to. Supply it to download a file on that submission: the person who submitted the form — including one who filled it in without an account, using the link they were given — and the organization staff who review it may download it. Leave it unset for attachments that do not belong to a form submission. */
   formQuestionSubmissionId?: string | number | null | undefined;
+  /** The content page (blog post) whose body references this attachment. Supply it to open a file embedded in that page: anyone the page's access rule admits — its own rule, or the nearest ancestor category's when the page has none — may open it, and organization staff who manage content always may. A password-protected page also needs its unlock grant in the `x-page-grant` header. The URL is signed and short-lived; request a new one each time the file is opened. Leave it unset for attachments that do not belong to a content page. */
+  contentPageId?: string | number | null | undefined;
 };
 
 export type UpdateForumPostReactionInput = {
@@ -1294,6 +1598,101 @@ export type OrderablePublicSaleState =
   /** The product is on sale only to holders of a particular membership or tag. */
   | 'MEMBERS_ONLY';
 
+/** Who sees a poll's vote counts. ALWAYS: everyone who can see the post. AFTER_VOTE: a person sees them once they have voted or the poll has ended; the post's author and the space's moderators always see them. */
+export type CommunityPostPollResultsVisibility =
+  | 'ALWAYS'
+  | 'AFTER_VOTE';
+
+/** A poll to publish with a new post. */
+export type CommunityPostPollInput = {
+  /** The question, at most 300 characters. */
+  question: string;
+  /** The answers to choose from, in display order: 2 to 10, each at most 100 characters and all different. */
+  options: Array<string>;
+  /** Whether a person may choose more than one answer. Defaults to false. */
+  allowsMultipleChoices?: boolean | null | undefined;
+  /** Who sees the vote counts. Defaults to ALWAYS. */
+  resultsVisibility?: CommunityPostPollResultsVisibility | null | undefined;
+  /** When voting closes; must be in the future. Omit to keep the poll open. */
+  endsAt?: string | null | undefined;
+};
+
+/** Changes to a post's poll. Omitted fields keep their current value. */
+export type UpdateCommunityPostPollInput = {
+  /** The new question, at most 300 characters. It can be changed at any time. */
+  question?: string | null | undefined;
+  /** The answers from now on, replacing the current ones (same rules as when the poll was created). Refused once anyone has voted. */
+  options?: Array<string> | null | undefined;
+  /** A new end time, which must be in the future, or none. */
+  endsAt?: CommunityPostPollEndsAtInput | null | undefined;
+};
+
+/** A new end time for a poll. Value will not be updated if input is null. Set value to null to keep the poll open with no end time. */
+export type CommunityPostPollEndsAtInput = {
+  value?: string | null | undefined;
+};
+
+export type CreateFormQuestionAttachmentUploadInput = {
+  /** The form session the file belongs to, as returned by startFormSession. */
+  formSessionId: string | number;
+  /** The file question being answered. */
+  formQuestionId: string | number;
+  clientFileInfo: FormQuestionAttachmentClientFileInfoInput;
+};
+
+export type FormQuestionAttachmentClientFileInfoInput = {
+  /** The name of the file the respondent picked. */
+  filename: string;
+  /** The MIME type of the file. The upload must be sent with exactly this type. */
+  contentType: string;
+  /** The size of the file in bytes. The upload is refused if the file is larger. */
+  sizeBytes: number;
+};
+
+/** What a password link is for: RESET replaces an existing password, SETUP lets a student who has none create their first one. */
+export type PasswordTokenPurpose =
+  /** Replace the password the student already has. */
+  | 'RESET'
+  /** Create the first password of a student who has none. */
+  | 'SETUP';
+
+/** The order of a public review list. */
+export type ReviewSort =
+  /** Newest first. */
+  | 'NEWEST'
+  /** Most stars first, newest first among equal stars. */
+  | 'HIGHEST_RATING';
+
+export type StartFreePracticeRunInput = {
+  /** The slug of the course's organization. */
+  organizationSlug: string;
+  /** The slug of the course whose free practice set the visitor starts. */
+  courseSlug: string;
+};
+
+export type FinishFreePracticeRunInput = {
+  /** The run id startFreePracticeRun returned. */
+  runId: string | number;
+  /** The visitor's chosen option per answered question, each question at most once and at most as many as the run's total (never more than 30). Unanswered questions are left out and count as wrong; an answer to a question no longer in the set is skipped and counts as wrong too. The score is computed by the server from the answer key. */
+  answers: Array<FreePracticeAnswerInput>;
+};
+
+export type FreePracticeAnswerInput = {
+  /** The question's id from publicFreePracticeSet. */
+  questionId: string | number;
+  /** The chosen option's id, one of the question's options. */
+  optionId: string | number;
+};
+
+export type SubmitFreePracticeEmailInput = {
+  /** The run id startFreePracticeRun returned. */
+  runId: string | number;
+  /** The visitor's email address, at most 254 characters. Stored lowercased. */
+  email: string;
+  /** Send true only when the visitor ticked a box, unticked by default, agreeing to receive this organization’s marketing emails; show the organization’s marketingConsentText next to it. Leave it out when they did not: seeing the result never requires it. Recorded for the email address sent here, and only while the organization is in İYS mode (`OrganizationEmailSettings.iysModeEnabled`); ignored otherwise. Nothing new is recorded when the address already has consent on record. */
+  marketingConsent?: boolean | null | undefined;
+};
+
 export type SdkAddCartOrderableMutationVariables = Exact<{
   input: AddCartOrderableInput;
 }>;
@@ -1306,6 +1705,7 @@ export type SdkAddCartOrderableMutation = { addCartOrderable: { cart: { id: stri
           | { __typename: 'DigitalProduct', id: string }
           | { __typename: 'LiveEvent', id: string }
           | { __typename: 'OrgSubscriptionTier', id: string }
+          | { __typename: 'PhysicalProduct', id: string }
          }> } | null, userErrors: Array<{ code: UserErrorCode, field: Array<string>, message: string }> } };
 
 export type SdkAddCouponCodeMutationVariables = Exact<{
@@ -1430,6 +1830,7 @@ export type SdkAttachmentWatermarkJobQuery = { node:
     | { __typename: 'AudioCourseItem' }
     | { __typename: 'FormCourseItem' }
     | { __typename: 'CourseSection' }
+    | { __typename: 'CourseAnnouncement' }
     | { __typename: 'CourseAcademicTermPricing' }
     | { __typename: 'AssignmentSubmission' }
     | { __typename: 'StudentQuizSubmission' }
@@ -1632,6 +2033,62 @@ export type SdkAttachmentWatermarkJobQuery = { node:
     | { __typename: 'CampaignCrmSegment' }
     | { __typename: 'CampaignExcludedCrmSegment' }
     | { __typename: 'CommunityCommentAttachment' }
+    | { __typename: 'StudentImportJob' }
+    | { __typename: 'ProductVariant' }
+    | { __typename: 'SubscriptionSalesLink' }
+    | { __typename: 'CrmCompany' }
+    | { __typename: 'CrmMeeting' }
+    | { __typename: 'OrganizationMembersOnlyNotice' }
+    | { __typename: 'PromotionCrmSegment' }
+    | { __typename: 'SubscriptionPromotionCrmSegment' }
+    | { __typename: 'EmailOptOutsExportJob' }
+    | { __typename: 'PaymentMethodTestCharge' }
+    | { __typename: 'CommunityPostPollOption' }
+    | { __typename: 'CommunityPostPoll' }
+    | { __typename: 'InstagramDmAnswer' }
+    | { __typename: 'CrmView' }
+    | { __typename: 'CrmScore' }
+    | { __typename: 'CrmEmailMessage' }
+    | { __typename: 'CrmContactSuggestion' }
+    | { __typename: 'OrderableRecommendationTagExclusion' }
+    | { __typename: 'PiEducationRefund' }
+    | { __typename: 'PiEducationGuaranteeClaim' }
+    | { __typename: 'OrderTicket' }
+    | { __typename: 'CourseTranslation' }
+    | { __typename: 'BundleTranslation' }
+    | { __typename: 'CoachingSessionTranslation' }
+    | { __typename: 'CourseAcademicTermTranslation' }
+    | { __typename: 'OrgSubscriptionTierTranslation' }
+    | { __typename: 'GeneratedPageOverrideTranslation' }
+    | { __typename: 'WebPageTranslation' }
+    | { __typename: 'WebsiteChromeTranslation' }
+    | { __typename: 'LegalDocumentTranslation' }
+    | { __typename: 'ContentPageTranslation' }
+    | { __typename: 'ContentCategoryTranslation' }
+    | { __typename: 'CourseItemTranslation' }
+    | { __typename: 'CourseSectionTranslation' }
+    | { __typename: 'FormTranslation' }
+    | { __typename: 'CertificateTemplateTranslation' }
+    | { __typename: 'CommunitySpaceTranslation' }
+    | { __typename: 'SalesProfile' }
+    | { __typename: 'SiteAssistantMessage' }
+    | { __typename: 'SiteAssistantConversation' }
+    | { __typename: 'SiteAssistantFeedback' }
+    | { __typename: 'PhysicalProduct' }
+    | { __typename: 'FreePracticeSet' }
+    | { __typename: 'CourseReviewQuestion' }
+    | { __typename: 'Review' }
+    | { __typename: 'StudentOrgSubscriptionsExportJob' }
+    | { __typename: 'CourseStudentRemoval' }
+    | { __typename: 'LiveCourseItemAttendanceExportJob' }
+    | { __typename: 'CourseAcademicTermResultsExportJob' }
+    | { __typename: 'ProgressReportExportJob' }
+    | { __typename: 'SiteBundleZipExportJob' }
+    | { __typename: 'CoursePreRegistration' }
+    | { __typename: 'ContentAuthor' }
+    | { __typename: 'OrderAttendee' }
+    | { __typename: 'OrderAttendeesExportJob' }
+    | { __typename: 'CommunityLevelRule' }
    | null };
 
 export type SdkCartQueryVariables = Exact<{
@@ -1647,7 +2104,24 @@ export type SdkCartQuery = { organization: { id: string, viewerCart: { id: strin
           | { __typename: 'DigitalProduct', id: string, title: string, slug: string }
           | { __typename: 'LiveEvent', id: string, title: string, slug: string }
           | { __typename: 'OrgSubscriptionTier', id: string, slug: string, tierName: string }
+          | { __typename: 'PhysicalProduct', id: string }
          }>, promotions: Array<{ id: string }> } | null } | null };
+
+export type SdkCartDetailQueryVariables = Exact<{
+  organizationSlug: string;
+  cartId?: string | number | null | undefined;
+}>;
+
+
+export type SdkCartDetailQuery = { organization: { id: string, viewerCart: { id: string, originalPrice: { presentmentMoney: { amount: string, currency: Currency } }, discountedPrice: { presentmentMoney: { amount: string, currency: Currency } }, orderables: Array<{ discountedPrice: { presentmentMoney: { amount: string, currency: Currency } }, orderable:
+          | { __typename: 'CourseAcademicTerm', id: string, title: string, image: string | null, course: { title: string, image: string | null } | null, originalPrice: { amount: string, currency: Currency } | null }
+          | { __typename: 'Bundle', id: string, title: string, image: string | null, originalPrice: { amount: string, currency: Currency } | null }
+          | { __typename: 'CoachingSessionPlan', id: string, planName: string | null, coachingSession: { title: string, image: string | null }, originalPrice: { amount: string, currency: Currency } | null }
+          | { __typename: 'DigitalProduct', id: string, title: string, image: string | null, originalPrice: { amount: string, currency: Currency } | null }
+          | { __typename: 'LiveEvent', id: string, title: string, image: string | null, originalPrice: { amount: string, currency: Currency } | null }
+          | { __typename: 'OrgSubscriptionTier', id: string, tierName: string, originalPrice: { amount: string, currency: Currency } | null }
+          | { __typename: 'PhysicalProduct', id: string, originalPrice: { amount: string, currency: Currency } | null }
+         }> } | null } | null };
 
 export type SdkCatalogQueryVariables = Exact<{
   organizationSlug: string;
@@ -1658,6 +2132,527 @@ export type SdkCatalogQueryVariables = Exact<{
 
 export type SdkCatalogQuery = { organization: { id: string, name: string, slug: string, courses: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ cursor: string, node: { id: string, title: string, slug: string, shortDescription: string | null } }> }, bundles: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ cursor: string, node: { id: string, title: string, slug: string, shortDescription: string | null, viewerCanOrder: boolean, viewerBlockedByPurchaseGate: boolean, salesPaused: boolean, sellingPrice: { amount: string, currency: Currency } | null, discountedPrice: { amount: string, currency: Currency } | null } }> }, digitalProducts: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ cursor: string, node: { id: string, title: string, slug: string, shortDescription: string | null, viewerCanOrder: boolean, viewerBlockedByPurchaseGate: boolean, salesPaused: boolean, sellingPrice: { amount: string, currency: Currency } | null, discountedPrice: { amount: string, currency: Currency } | null } }> }, liveEvents: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ cursor: string, node: { id: string, title: string, slug: string, shortDescription: string | null, viewerCanOrder: boolean, viewerBlockedByPurchaseGate: boolean, salesPaused: boolean, sellingPrice: { amount: string, currency: Currency } | null, discountedPrice: { amount: string, currency: Currency } | null } }> } } | null };
 
+export type SdkCatalogBundleQueryVariables = Exact<{
+  organizationSlug: string;
+  slug: string;
+  currency?: Currency | null | undefined;
+}>;
+
+
+export type SdkCatalogBundleQuery = { organization: { id: string, bundle: { id: string, slug: string, title: string, shortDescription: string | null, image: string | null, promotionalVideo: string | null, orderPageDescription: unknown, publicSaleState: OrderablePublicSaleState, salesPaused: boolean, remainingCapacity: number | null, tags: Array<{ id: string, name: string, slug: string, color: string | null, icon: string | null }>, customFieldValues: Array<{ value: unknown, fieldDefinition: { id: string, title: string } }>, sellingPrice: { amount: string, currency: Currency } | null, discountedPrice: { amount: string, currency: Currency } | null, originalPrice: { amount: string, currency: Currency } | null, orderables: Array<
+        | { __typename: 'CourseAcademicTerm', id: string, slug: string, title: string, image: string | null, course: { id: string, slug: string, title: string } | null }
+        | { __typename: 'CoachingSessionPlan', id: string, slug: string, name: string | null, coachingSession: { id: string, slug: string, title: string, image: string | null } }
+        | { __typename: 'DigitalProduct', id: string, slug: string, title: string, image: string | null }
+        | { __typename: 'LiveEvent', id: string, slug: string, title: string, image: string | null, startDate: string | null }
+      > } | null } | null };
+
+export type SdkCatalogBundlesQueryVariables = Exact<{
+  organizationSlug: string;
+  first?: number;
+  after?: string | null | undefined;
+  query?: string | null | undefined;
+  tagIds?: Array<string | number> | string | number | null | undefined;
+  excludeTagIds?: Array<string | number> | string | number | null | undefined;
+  sortBy?: BundleSortInput | null | undefined;
+  currency?: Currency | null | undefined;
+}>;
+
+
+export type SdkCatalogBundlesQuery = { organization: { id: string, bundles: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ cursor: string, node: { id: string, slug: string, title: string, shortDescription: string | null, image: string | null, publicSaleState: OrderablePublicSaleState, salesPaused: boolean, tags: Array<{ id: string, name: string, slug: string, color: string | null, icon: string | null }>, customFieldValues: Array<{ value: unknown, fieldDefinition: { id: string, title: string } }>, sellingPrice: { amount: string, currency: Currency } | null, discountedPrice: { amount: string, currency: Currency } | null, originalPrice: { amount: string, currency: Currency } | null } }> } } | null };
+
+export type SdkCatalogCourseQueryVariables = Exact<{
+  organizationSlug: string;
+  slug: string;
+  currency?: Currency | null | undefined;
+}>;
+
+
+export type SdkCatalogCourseQuery = { course: { id: string, slug: string, title: string, shortDescription: string | null, image: string | null, promotionalVideo: string | null, tags: Array<{ id: string, name: string, slug: string, color: string | null, icon: string | null }>, customFieldValues: Array<{ value: unknown, fieldDefinition: { id: string, title: string } }>, reviewSummary: { average: number | null, count: number }, currentAcademicTerm: { id: string, slug: string, title: string, shortDescription: string | null, image: string | null, promotionalVideo: string | null, orderPageDescription: unknown, startDate: string | null, accessType: CourseAccessType, accessDurationDays: number | null, accessExpiresAt: string | null, publicSaleState: OrderablePublicSaleState, salesPaused: boolean, remainingCapacity: number | null, sellingPrice: { amount: string, currency: Currency } | null, discountedPrice: { amount: string, currency: Currency } | null, originalPrice: { amount: string, currency: Currency } | null, stats: { sectionCount: number, totalItemCount: number, totalVideoDurationMs: number, hasCertificate: boolean, lastUpdatedAt: string } | null, sections: Array<{ id: string, title: string, items: Array<
+          | { __typename: 'DocumentCourseItem', id: string, title: string, freeAccess: boolean }
+          | { __typename: 'VideoCourseItem', id: string, title: string, freeAccess: boolean }
+          | { __typename: 'QuizCourseItem', id: string, title: string, freeAccess: boolean }
+          | { __typename: 'AssignmentCourseItem', id: string, title: string, freeAccess: boolean }
+          | { __typename: 'ArticleCourseItem', id: string, title: string, freeAccess: boolean }
+          | { __typename: 'QuestionCourseItem', id: string, title: string, freeAccess: boolean }
+          | { __typename: 'EmbedCourseItem', id: string, title: string, freeAccess: boolean }
+          | { __typename: 'ExamCourseItem', id: string, title: string, freeAccess: boolean }
+          | { __typename: 'LiveCourseItem', id: string, title: string, freeAccess: boolean }
+          | { __typename: 'ForumCourseItem', id: string, title: string, freeAccess: boolean }
+          | { __typename: 'ScormCourseItem', id: string, title: string, freeAccess: boolean }
+          | { __typename: 'Cmi5CourseItem', id: string, title: string, freeAccess: boolean }
+          | { __typename: 'AudioCourseItem', id: string, title: string, freeAccess: boolean }
+          | { __typename: 'FormCourseItem', id: string, title: string, freeAccess: boolean }
+        > }>, instructors: Array<{ id: string, hidden: boolean, role: CourseInstructorRole, organizationMember: { slug: string | null, givenName: string | null, lastName: string | null, title: string | null, bio: string | null, image: string | null, publicPagePath: string | null } | null }> } | null } | null };
+
+export type SdkCatalogCourseTermsQueryVariables = Exact<{
+  organizationSlug: string;
+  first?: number;
+  after?: string | null | undefined;
+  query?: string | null | undefined;
+  tagIds?: Array<string | number> | string | number | null | undefined;
+  excludeTagIds?: Array<string | number> | string | number | null | undefined;
+  types?: Array<CourseAcademicTermListingType> | CourseAcademicTermListingType | null | undefined;
+  currency?: Currency | null | undefined;
+}>;
+
+
+export type SdkCatalogCourseTermsQuery = { organization: { id: string, courseAcademicTerms: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ cursor: string, node: { id: string, slug: string, title: string, shortDescription: string | null, image: string | null, startDate: string | null, publicSaleState: OrderablePublicSaleState, salesPaused: boolean, sellingPrice: { amount: string, currency: Currency } | null, discountedPrice: { amount: string, currency: Currency } | null, originalPrice: { amount: string, currency: Currency } | null, course: { id: string, slug: string, title: string, image: string | null, tags: Array<{ id: string, name: string, slug: string, color: string | null, icon: string | null }> } | null, liveEvent: { id: string, slug: string, startDate: string | null, endDate: string | null, hasEnded: boolean, locationType: LiveEventLocationType, venueName: string | null, city: string | null } | null } }> } } | null };
+
+export type SdkCatalogCoursesQueryVariables = Exact<{
+  organizationSlug: string;
+  first?: number;
+  after?: string | null | undefined;
+  query?: string | null | undefined;
+  tagIds?: Array<string | number> | string | number | null | undefined;
+  excludeTagIds?: Array<string | number> | string | number | null | undefined;
+  sortBy?: CourseSortInput | null | undefined;
+  currency?: Currency | null | undefined;
+}>;
+
+
+export type SdkCatalogCoursesQuery = { organization: { id: string, courses: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ cursor: string, node: { id: string, slug: string, title: string, shortDescription: string | null, image: string | null, tags: Array<{ id: string, name: string, slug: string, color: string | null, icon: string | null }>, currentAcademicTerm: { id: string, slug: string, title: string, image: string | null, startDate: string | null, publicSaleState: OrderablePublicSaleState, salesPaused: boolean, sellingPrice: { amount: string, currency: Currency } | null, discountedPrice: { amount: string, currency: Currency } | null, originalPrice: { amount: string, currency: Currency } | null } | null } }> } } | null };
+
+export type SdkCatalogInstructorQueryVariables = Exact<{
+  organizationSlug: string;
+  slug: string;
+  first?: number;
+  currency?: Currency | null | undefined;
+}>;
+
+
+export type SdkCatalogInstructorQuery = { organization: { id: string, member: { id: string, slug: string | null, givenName: string | null, lastName: string | null, title: string | null, bio: string | null, description: unknown, image: string | null, publicPagePath: string | null, tags: Array<{ id: string, name: string, slug: string, color: string | null, icon: string | null }>, courseAcademicTerms: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ node: { id: string, slug: string, title: string, image: string | null, startDate: string | null, publicSaleState: OrderablePublicSaleState, salesPaused: boolean, sellingPrice: { amount: string, currency: Currency } | null, course: { id: string, slug: string, title: string } | null, liveEvent: { id: string, slug: string, startDate: string | null } | null } }> }, coachingSessions: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ node: { id: string, slug: string, title: string, image: string | null } }> } } | null } | null };
+
+export type SdkCatalogInstructorsQueryVariables = Exact<{
+  organizationSlug: string;
+  first?: number;
+  after?: string | null | undefined;
+  query?: string | null | undefined;
+  tagIds?: Array<string | number> | string | number | null | undefined;
+  sort?: OrganizationMemberSortInput | null | undefined;
+}>;
+
+
+export type SdkCatalogInstructorsQuery = { organization: { id: string, membersConnection: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ cursor: string, node: { id: string, slug: string | null, givenName: string | null, lastName: string | null, title: string | null, bio: string | null, image: string | null, publicPagePath: string | null, tags: Array<{ id: string, name: string, slug: string, color: string | null, icon: string | null }> } }> } } | null };
+
+export type SdkCatalogLiveEventQueryVariables = Exact<{
+  organizationSlug: string;
+  slug: string;
+  currency?: Currency | null | undefined;
+}>;
+
+
+export type SdkCatalogLiveEventQuery = { liveEvent: { id: string, slug: string, title: string, shortDescription: string | null, orderPageDescription: unknown, image: string | null, promotionalVideo: string | null, startDate: string | null, endDate: string | null, hasEnded: boolean, locationType: LiveEventLocationType, platform: string | null, venueName: string | null, addressLine: string | null, city: string | null, maxCapacity: number | null, remainingCapacity: number | null, publicSaleState: OrderablePublicSaleState, salesPaused: boolean, tags: Array<{ id: string, name: string, slug: string, color: string | null, icon: string | null }>, customFieldValues: Array<{ value: unknown, fieldDefinition: { id: string, title: string } }>, sellingPrice: { amount: string, currency: Currency } | null, discountedPrice: { amount: string, currency: Currency } | null, originalPrice: { amount: string, currency: Currency } | null, course: { id: string, currentAcademicTerm: { id: string, instructors: Array<{ id: string, hidden: boolean, role: CourseInstructorRole, organizationMember: { slug: string | null, givenName: string | null, lastName: string | null, title: string | null, image: string | null, publicPagePath: string | null } | null }> } | null } | null } | null };
+
+export type SdkCatalogLiveEventsQueryVariables = Exact<{
+  organizationSlug: string;
+  first?: number;
+  after?: string | null | undefined;
+  query?: string | null | undefined;
+  tagIds?: Array<string | number> | string | number | null | undefined;
+  excludeTagIds?: Array<string | number> | string | number | null | undefined;
+  sortBy?: LiveEventSortInput | null | undefined;
+  currency?: Currency | null | undefined;
+}>;
+
+
+export type SdkCatalogLiveEventsQuery = { organization: { id: string, liveEvents: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ cursor: string, node: { id: string, slug: string, title: string, shortDescription: string | null, image: string | null, startDate: string | null, endDate: string | null, hasEnded: boolean, locationType: LiveEventLocationType, platform: string | null, venueName: string | null, addressLine: string | null, city: string | null, publicSaleState: OrderablePublicSaleState, salesPaused: boolean, remainingCapacity: number | null, tags: Array<{ id: string, name: string, slug: string, color: string | null, icon: string | null }>, sellingPrice: { amount: string, currency: Currency } | null, discountedPrice: { amount: string, currency: Currency } | null, originalPrice: { amount: string, currency: Currency } | null } }> } } | null };
+
+export type SdkCatalogMegaMenuQueryVariables = Exact<{
+  organizationSlug: string;
+  first?: number;
+  tagIds?: Array<string | number> | string | number | null | undefined;
+  excludeTagIds?: Array<string | number> | string | number | null | undefined;
+}>;
+
+
+export type SdkCatalogMegaMenuQuery = { organization: { id: string, tagGroups: { edges: Array<{ node: { id: string, name: string, slug: string, color: string | null, tags: Array<{ id: string, tag: { id: string, name: string, slug: string, color: string | null, icon: string | null } }> } }> }, courses: { totalCount: number, edges: Array<{ node: { id: string, slug: string, title: string, image: string | null, tags: Array<{ id: string }> } }> }, bundles: { totalCount: number, edges: Array<{ node: { id: string, slug: string, title: string, image: string | null, tags: Array<{ id: string }> } }> }, digitalProducts: { totalCount: number, edges: Array<{ node: { id: string, slug: string, title: string, image: string | null, tags: Array<{ id: string }> } }> }, coachingSessions: { totalCount: number, edges: Array<{ node: { id: string, slug: string, title: string, image: string | null, tags: Array<{ id: string }> } }> } } | null };
+
+export type SdkCatalogSitemapQueryVariables = Exact<{
+  organizationSlug: string;
+  first?: number;
+  after?: string | null | undefined;
+  entityType?: GeneratedPageEntityType | null | undefined;
+}>;
+
+
+export type SdkCatalogSitemapQuery = { organization: { id: string, allGeneratedPageUrls: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ cursor: string, node: { path: string, lastModifiedAt: string | null, entity:
+            | { __typename: 'Organization', id: string }
+            | { __typename: 'OrganizationMember', id: string, memberSlug: string | null }
+            | { __typename: 'User', id: string }
+            | { __typename: 'OrganizationEmailSettings', id: string }
+            | { __typename: 'OrganizationStudent', id: string }
+            | { __typename: 'SystemEmail', id: string }
+            | { __typename: 'SystemEmailTrackingEvent', id: string }
+            | { __typename: 'EmailUsagePeriod', id: string }
+            | { __typename: 'OrganizationSystemEmailTemplate', id: string }
+            | { __typename: 'StudentDevice', id: string }
+            | { __typename: 'StudentDeviceSession', id: string }
+            | { __typename: 'Attachment', id: string }
+            | { __typename: 'Campaign', id: string }
+            | { __typename: 'MailingList', id: string }
+            | { __typename: 'AcademicTerm', id: string }
+            | { __typename: 'Course', slug: string, id: string }
+            | { __typename: 'CourseAcademicTerm', slug: string, id: string }
+            | { __typename: 'CampaignEmail', id: string }
+            | { __typename: 'AutomationExecution', id: string }
+            | { __typename: 'OrderLineItem', id: string }
+            | { __typename: 'Promotion', id: string }
+            | { __typename: 'OrderTransaction', id: string }
+            | { __typename: 'Order', id: string }
+            | { __typename: 'StripePaymentMethod', id: string }
+            | { __typename: 'Notification', id: string }
+            | { __typename: 'Cart', id: string }
+            | { __typename: 'Bundle', slug: string, id: string }
+            | { __typename: 'ParasutOrganizationBillingIntegration', id: string }
+            | { __typename: 'PiOrganizationBillingIntegration', id: string }
+            | { __typename: 'ReceiptOrganizationBillingIntegration', id: string }
+            | { __typename: 'NlInvoiceOrganizationBillingIntegration', id: string }
+            | { __typename: 'TaxInvoiceOrganizationBillingIntegration', id: string }
+            | { __typename: 'CourseInstructor', id: string }
+            | { __typename: 'CourseAcademicTermStudent', id: string }
+            | { __typename: 'CoachingSession', slug: string, id: string }
+            | { __typename: 'OrganizationMemberInvitation', id: string }
+            | { __typename: 'InstructorInvitation', id: string }
+            | { __typename: 'StudentInvitation', id: string }
+            | { __typename: 'CoachingSessionStudentInvitation', id: string }
+            | { __typename: 'WaitlistInvitation', id: string }
+            | { __typename: 'CourseItemProgress', id: string }
+            | { __typename: 'CoachingSessionPlan', id: string }
+            | { __typename: 'DigitalProduct', slug: string, id: string }
+            | { __typename: 'LiveEvent', slug: string, id: string }
+            | { __typename: 'OrganizationCustomFieldDefinition', id: string }
+            | { __typename: 'Tag', slug: string, id: string }
+            | { __typename: 'OrgSubscriptionTier', id: string }
+            | { __typename: 'OrgSubscriptionTierPricing', id: string }
+            | { __typename: 'OrgSubscriptionTierLifetimePricing', id: string }
+            | { __typename: 'OrgSubscriptionTierCoachingSessionAllowance', id: string }
+            | { __typename: 'OrganizationStudentCustomFieldDefinition', id: string }
+            | { __typename: 'CoachingSessionStudent', id: string }
+            | { __typename: 'CoachingSessionStudentPlan', id: string }
+            | { __typename: 'CoachingSessionReservation', id: string }
+            | { __typename: 'CoachingSessionReservationAttendee', id: string }
+            | { __typename: 'CoachAvailabilityRule', id: string }
+            | { __typename: 'CoachAvailabilityOverride', id: string }
+            | { __typename: 'CoachingSessionInstructor', id: string }
+            | { __typename: 'GiftedOrgSubscription', id: string }
+            | { __typename: 'OrganizationRole', id: string }
+            | { __typename: 'OrganizationMemberRoleAssignment', id: string }
+            | { __typename: 'AutomationTrigger', id: string }
+            | { __typename: 'AutomationAction', id: string }
+            | { __typename: 'AutomationCondition', id: string }
+            | { __typename: 'Automation', id: string }
+            | { __typename: 'MultipleChoiceQuiz', id: string }
+            | { __typename: 'FreeResponseQuiz', id: string }
+            | { __typename: 'PhraseSelectionQuiz', id: string }
+            | { __typename: 'CategorizationQuiz', id: string }
+            | { __typename: 'FillInBlankQuiz', id: string }
+            | { __typename: 'OrderingQuiz', id: string }
+            | { __typename: 'MatchingQuiz', id: string }
+            | { __typename: 'ExamQuiz', id: string }
+            | { __typename: 'Exam', id: string }
+            | { __typename: 'ExamStage', id: string }
+            | { __typename: 'ExamStageVariant', id: string }
+            | { __typename: 'Forum', id: string }
+            | { __typename: 'Form', id: string }
+            | { __typename: 'OrgSubscriptionProduct', id: string }
+            | { __typename: 'CoachingSessionPlanPricing', id: string }
+            | { __typename: 'EventCampaign', id: string }
+            | { __typename: 'StudentOrgSubscription', id: string }
+            | { __typename: 'LegalDocument', id: string }
+            | { __typename: 'LegalDocumentAcceptance', id: string }
+            | { __typename: 'PaytrStoredCard', id: string }
+            | { __typename: 'CommunityBan', id: string }
+            | { __typename: 'InstagramAutoDmRule', id: string }
+            | { __typename: 'TagGroup', id: string }
+            | { __typename: 'TagGroupTag', id: string }
+            | { __typename: 'DocumentCourseItem', id: string }
+            | { __typename: 'InVideoQuiz', id: string }
+            | { __typename: 'Video', id: string }
+            | { __typename: 'VideoCourseItem', id: string }
+            | { __typename: 'QuizCourseItem', id: string }
+            | { __typename: 'AssignmentCourseItem', id: string }
+            | { __typename: 'ArticleCourseItem', id: string }
+            | { __typename: 'QuestionCourseItem', id: string }
+            | { __typename: 'EmbedCourseItem', id: string }
+            | { __typename: 'ExamCourseItem', id: string }
+            | { __typename: 'LiveCourseItem', id: string }
+            | { __typename: 'ForumCourseItem', id: string }
+            | { __typename: 'ScormPackage', id: string }
+            | { __typename: 'ScormCourseItem', id: string }
+            | { __typename: 'Cmi5Package', id: string }
+            | { __typename: 'Cmi5CourseItem', id: string }
+            | { __typename: 'Audio', id: string }
+            | { __typename: 'AudioCourseItem', id: string }
+            | { __typename: 'FormCourseItem', id: string }
+            | { __typename: 'CourseSection', id: string }
+            | { __typename: 'CourseAnnouncement', id: string }
+            | { __typename: 'CourseAcademicTermPricing', id: string }
+            | { __typename: 'AssignmentSubmission', id: string }
+            | { __typename: 'StudentQuizSubmission', id: string }
+            | { __typename: 'CertificateTemplate', id: string }
+            | { __typename: 'Image', id: string }
+            | { __typename: 'StudentOrgSubscriptionPayment', id: string }
+            | { __typename: 'PaymentFormQuestion', id: string }
+            | { __typename: 'SubscriptionPromotion', id: string }
+            | { __typename: 'LiveCourseItemCalendarEntry', id: string }
+            | { __typename: 'FormQuestionSubmission', id: string }
+            | { __typename: 'FormSession', id: string }
+            | { __typename: 'OrganizationCommunitySettings', id: string }
+            | { __typename: 'CommunitySpaceGroup', id: string }
+            | { __typename: 'SubscriptionPromotionUsage', id: string }
+            | { __typename: 'OrganizationWhatsappNotificationEventSettings', id: string }
+            | { __typename: 'OrganizationWhatsappNotificationSettings', id: string }
+            | { __typename: 'StudentOrgSubscriptionInvoice', id: string }
+            | { __typename: 'Gift', id: string }
+            | { __typename: 'GiftLineItem', id: string }
+            | { __typename: 'PiEducationSubscription', id: string }
+            | { __typename: 'ReferralCode', id: string }
+            | { __typename: 'Referral', id: string }
+            | { __typename: 'ReferralPartner', id: string }
+            | { __typename: 'ReferralReward', id: string }
+            | { __typename: 'CommunitySpace', id: string }
+            | { __typename: 'CommunitySpaceMember', id: string }
+            | { __typename: 'CommunityPointsEntry', id: string }
+            | { __typename: 'CommunityBadge', id: string }
+            | { __typename: 'CommunityBadgeHolder', id: string }
+            | { __typename: 'CommunityProfile', id: string }
+            | { __typename: 'CommunityPost', id: string }
+            | { __typename: 'CommunityComment', id: string }
+            | { __typename: 'CommunityMember', id: string }
+            | { __typename: 'CommunityEvent', id: string }
+            | { __typename: 'CommunityEventSeries', id: string }
+            | { __typename: 'CommunityEventWaitlistEntry', id: string }
+            | { __typename: 'CommunityEventRsvp', id: string }
+            | { __typename: 'OrderBillingAddress', id: string }
+            | { __typename: 'OrderRefund', id: string }
+            | { __typename: 'OrganizationPaymentMethod', id: string }
+            | { __typename: 'FormPaymentSession', id: string }
+            | { __typename: 'OrganizationAttachmentWatermarkSettings', id: string }
+            | { __typename: 'AttachmentWatermarkJob', id: string }
+            | { __typename: 'PiEducationSubscriptionPayment', id: string }
+            | { __typename: 'PiEducationPaymentPlan', id: string }
+            | { __typename: 'PriceGroup', id: string }
+            | { __typename: 'OrderableGroupPrice', id: string }
+            | { __typename: 'CommunityPostAttachment', id: string }
+            | { __typename: 'CommunityChatMessageAttachment', id: string }
+            | { __typename: 'CommunityAttachmentReviewItem', id: string }
+            | { __typename: 'CommunityChatMessage', id: string }
+            | { __typename: 'CommunityChatRoom', id: string }
+            | { __typename: 'OrganizationForumSettings', id: string }
+            | { __typename: 'ForumSettings', id: string }
+            | { __typename: 'ForumPost', id: string }
+            | { __typename: 'ForumPostComment', id: string }
+            | { __typename: 'MailingListSubscription', id: string }
+            | { __typename: 'VideoChapters', id: string }
+            | { __typename: 'ExamSession', id: string }
+            | { __typename: 'FormResultPage', id: string }
+            | { __typename: 'FormCalculationResult', id: string }
+            | { __typename: 'TextFormQuestion', id: string }
+            | { __typename: 'ContactFormQuestion', id: string }
+            | { __typename: 'TextareaFormQuestion', id: string }
+            | { __typename: 'RadioFormQuestion', id: string }
+            | { __typename: 'CheckboxFormQuestion', id: string }
+            | { __typename: 'SelectFormQuestion', id: string }
+            | { __typename: 'MatrixFormQuestion', id: string }
+            | { __typename: 'DateFormQuestion', id: string }
+            | { __typename: 'MultiselectFormQuestion', id: string }
+            | { __typename: 'LinearScaleFormQuestion', id: string }
+            | { __typename: 'FileFormQuestion', id: string }
+            | { __typename: 'ContentFormQuestion', id: string }
+            | { __typename: 'TagGroupSelectFormQuestion', id: string }
+            | { __typename: 'TagSelectFormQuestion', id: string }
+            | { __typename: 'CustomFieldFormQuestion', id: string }
+            | { __typename: 'FormSection', id: string }
+            | { __typename: 'FormSessionGrade', id: string }
+            | { __typename: 'ExamQuestionImportJob', id: string }
+            | { __typename: 'CampaignOrderableTarget', id: string }
+            | { __typename: 'ExclusionList', id: string }
+            | { __typename: 'CampaignExcludedOrderableTarget', id: string }
+            | { __typename: 'CampaignExcludedMailingList', id: string }
+            | { __typename: 'CampaignOrgSubscriptionPlan', id: string }
+            | { __typename: 'CampaignExcludedOrgSubscriptionPlan', id: string }
+            | { __typename: 'CampaignTemplate', id: string }
+            | { __typename: 'EventCampaignEmail', id: string }
+            | { __typename: 'ExclusionListEntry', id: string }
+            | { __typename: 'FormResultsExportJob', id: string }
+            | { __typename: 'OrderLineItemsExportJob', id: string }
+            | { __typename: 'LegalDocumentAcceptanceExportJob', id: string }
+            | { __typename: 'OrganizationStudentsExportJob', id: string }
+            | { __typename: 'CourseContentImportJob', id: string }
+            | { __typename: 'ExclusionListEntriesExportJob', id: string }
+            | { __typename: 'MailingListSubscriptionsExportJob', id: string }
+            | { __typename: 'IysConsentExportJob', id: string }
+            | { __typename: 'GeneratedPageRule', id: string }
+            | { __typename: 'GeneratedPageOverride', id: string }
+            | { __typename: 'OrganizationRedirect', id: string }
+            | { __typename: 'ContentCategory', id: string }
+            | { __typename: 'ContentPage', id: string }
+            | { __typename: 'EmailComponentTemplate', id: string }
+            | { __typename: 'SocialPostSlide', id: string }
+            | { __typename: 'SocialPost', id: string }
+            | { __typename: 'OrganizationSocialPostTheme', id: string }
+            | { __typename: 'FormCalculation', id: string }
+            | { __typename: 'FormScoringMatrixEntry', id: string }
+            | { __typename: 'FormScoringDimension', id: string }
+            | { __typename: 'NumericScaleGradingQuestion', id: string }
+            | { __typename: 'TextFeedbackGradingQuestion', id: string }
+            | { __typename: 'RubricGradingQuestion', id: string }
+            | { __typename: 'PassFailGradingQuestion', id: string }
+            | { __typename: 'DataProvenanceRecord', id: string }
+            | { __typename: 'WebPage', id: string }
+            | { __typename: 'WebsiteSettings', id: string }
+            | { __typename: 'OrgRouteManifestEntry', id: string }
+            | { __typename: 'GeneratedPageBlockOverride', id: string }
+            | { __typename: 'GeneratedPageEntityPin', id: string }
+            | { __typename: 'SocialPostPublication', id: string }
+            | { __typename: 'DemoOrganization', id: string }
+            | { __typename: 'SiteBundle', id: string }
+            | { __typename: 'SiteBundleActivation', id: string }
+            | { __typename: 'OrganizationUISettings', id: string }
+            | { __typename: 'OrderableRecommendation', id: string }
+            | { __typename: 'WebPageComponentTemplate', id: string }
+            | { __typename: 'WebPageTemplate', id: string }
+            | { __typename: 'CustomerPlatformInvoice', id: string }
+            | { __typename: 'PlatformHistoricalInvoice', id: string }
+            | { __typename: 'PlatformFeeAdjustmentDocument', id: string }
+            | { __typename: 'PlatformInvoice', id: string }
+            | { __typename: 'WebsiteTemplate', id: string }
+            | { __typename: 'WebsiteTemplatePage', id: string }
+            | { __typename: 'OrganizationVideoWatermarkSettings', id: string }
+            | { __typename: 'OrganizationMobileApp', id: string }
+            | { __typename: 'CustomFontFace', id: string }
+            | { __typename: 'CustomFont', id: string }
+            | { __typename: 'OrganizationLabelSettings', id: string }
+            | { __typename: 'CourseAcademicTermUISettings', id: string }
+            | { __typename: 'StudentBillingAddress', id: string }
+            | { __typename: 'OrganizationBillingAddress', id: string }
+            | { __typename: 'PushDevice', id: string }
+            | { __typename: 'OrderInvoice', id: string }
+            | { __typename: 'PiEducationSubscriptionInvoice', id: string }
+            | { __typename: 'SupportConversation', id: string }
+            | { __typename: 'SupportMessage', id: string }
+            | { __typename: 'SupportInbox', id: string }
+            | { __typename: 'SupportMessageAttachment', id: string }
+            | { __typename: 'SupportParticipant', id: string }
+            | { __typename: 'SupportCannedReply', id: string }
+            | { __typename: 'SupportBusinessHours', id: string }
+            | { __typename: 'CrmProfile', id: string }
+            | { __typename: 'CrmNote', id: string }
+            | { __typename: 'CrmCall', id: string }
+            | { __typename: 'CrmTask', id: string }
+            | { __typename: 'CrmOutreach', id: string }
+            | { __typename: 'CrmSequenceEnrollment', id: string }
+            | { __typename: 'CrmSavedSegment', id: string }
+            | { __typename: 'PageView', id: string }
+            | { __typename: 'EmailActivity', id: string }
+            | { __typename: 'ForumPostReaction', id: string }
+            | { __typename: 'ForumPostCommentReaction', id: string }
+            | { __typename: 'CommunityContentReport', id: string }
+            | { __typename: 'CommunityModerationLogEntry', id: string }
+            | { __typename: 'OrganizationMemberCustomFieldDefinition', id: string }
+            | { __typename: 'GlobalEmailSuppression', id: string }
+            | { __typename: 'FormNavigationSettings', id: string }
+            | { __typename: 'XapiCredential', id: string }
+            | { __typename: 'XapiStatement', id: string }
+            | { __typename: 'Cmi5Au', id: string }
+            | { __typename: 'StudentCertificate', id: string }
+            | { __typename: 'PayoutDeduction', id: string }
+            | { __typename: 'SubscriptionPaymentRefund', id: string }
+            | { __typename: 'PayoutTransfer', id: string }
+            | { __typename: 'OrgApiKey', id: string }
+            | { __typename: 'ScormSession', id: string }
+            | { __typename: 'StudentReferralProgram', id: string }
+            | { __typename: 'StudentReferral', id: string }
+            | { __typename: 'ForumContentReport', id: string }
+            | { __typename: 'CommunityFeedView', id: string }
+            | { __typename: 'CommunityRailLink', id: string }
+            | { __typename: 'CommunityRailSection', id: string }
+            | { __typename: 'CommunitySpaceTab', id: string }
+            | { __typename: 'CommunityPostTopic', id: string }
+            | { __typename: 'CommunityPeerGroupProgram', id: string }
+            | { __typename: 'CommunityPeerGroup', id: string }
+            | { __typename: 'CommunityJourneyTemplate', id: string }
+            | { __typename: 'CommunityJourneyStage', id: string }
+            | { __typename: 'CommunityJourneyTask', id: string }
+            | { __typename: 'CommunityJourneyMetric', id: string }
+            | { __typename: 'CommunityJourneyMetricEntry', id: string }
+            | { __typename: 'CommunityJourneyNote', id: string }
+            | { __typename: 'CommunityJourneyEnrollment', id: string }
+            | { __typename: 'CommunityJourney', id: string }
+            | { __typename: 'CommunityAiAssistant', id: string }
+            | { __typename: 'CommunityAiConversation', id: string }
+            | { __typename: 'CommunityAiMessage', id: string }
+            | { __typename: 'CommunityExternalTool', id: string }
+            | { __typename: 'OrderableRecommendationExclusion', id: string }
+            | { __typename: 'PipelineShadowJob', id: string }
+            | { __typename: 'CampaignCrmSegment', id: string }
+            | { __typename: 'CampaignExcludedCrmSegment', id: string }
+            | { __typename: 'CommunityCommentAttachment', id: string }
+            | { __typename: 'StudentImportJob', id: string }
+            | { __typename: 'ProductVariant', id: string }
+            | { __typename: 'SubscriptionSalesLink', id: string }
+            | { __typename: 'CrmCompany', id: string }
+            | { __typename: 'CrmMeeting', id: string }
+            | { __typename: 'OrganizationMembersOnlyNotice', id: string }
+            | { __typename: 'PromotionCrmSegment', id: string }
+            | { __typename: 'SubscriptionPromotionCrmSegment', id: string }
+            | { __typename: 'EmailOptOutsExportJob', id: string }
+            | { __typename: 'PaymentMethodTestCharge', id: string }
+            | { __typename: 'CommunityPostPollOption', id: string }
+            | { __typename: 'CommunityPostPoll', id: string }
+            | { __typename: 'InstagramDmAnswer', id: string }
+            | { __typename: 'CrmView', id: string }
+            | { __typename: 'CrmScore', id: string }
+            | { __typename: 'CrmEmailMessage', id: string }
+            | { __typename: 'CrmContactSuggestion', id: string }
+            | { __typename: 'OrderableRecommendationTagExclusion', id: string }
+            | { __typename: 'PiEducationRefund', id: string }
+            | { __typename: 'PiEducationGuaranteeClaim', id: string }
+            | { __typename: 'OrderTicket', id: string }
+            | { __typename: 'CourseTranslation', id: string }
+            | { __typename: 'BundleTranslation', id: string }
+            | { __typename: 'CoachingSessionTranslation', id: string }
+            | { __typename: 'CourseAcademicTermTranslation', id: string }
+            | { __typename: 'OrgSubscriptionTierTranslation', id: string }
+            | { __typename: 'GeneratedPageOverrideTranslation', id: string }
+            | { __typename: 'WebPageTranslation', id: string }
+            | { __typename: 'WebsiteChromeTranslation', id: string }
+            | { __typename: 'LegalDocumentTranslation', id: string }
+            | { __typename: 'ContentPageTranslation', id: string }
+            | { __typename: 'ContentCategoryTranslation', id: string }
+            | { __typename: 'CourseItemTranslation', id: string }
+            | { __typename: 'CourseSectionTranslation', id: string }
+            | { __typename: 'FormTranslation', id: string }
+            | { __typename: 'CertificateTemplateTranslation', id: string }
+            | { __typename: 'CommunitySpaceTranslation', id: string }
+            | { __typename: 'SalesProfile', id: string }
+            | { __typename: 'SiteAssistantMessage', id: string }
+            | { __typename: 'SiteAssistantConversation', id: string }
+            | { __typename: 'SiteAssistantFeedback', id: string }
+            | { __typename: 'PhysicalProduct', id: string }
+            | { __typename: 'FreePracticeSet', id: string }
+            | { __typename: 'CourseReviewQuestion', id: string }
+            | { __typename: 'Review', id: string }
+            | { __typename: 'StudentOrgSubscriptionsExportJob', id: string }
+            | { __typename: 'CourseStudentRemoval', id: string }
+            | { __typename: 'LiveCourseItemAttendanceExportJob', id: string }
+            | { __typename: 'CourseAcademicTermResultsExportJob', id: string }
+            | { __typename: 'ProgressReportExportJob', id: string }
+            | { __typename: 'SiteBundleZipExportJob', id: string }
+            | { __typename: 'CoursePreRegistration', id: string }
+            | { __typename: 'ContentAuthor', id: string }
+            | { __typename: 'OrderAttendee', id: string }
+            | { __typename: 'OrderAttendeesExportJob', id: string }
+            | { __typename: 'CommunityLevelRule', id: string }
+           | null } }> } } | null };
+
+export type SdkCatalogSitemapPagesQueryVariables = Exact<{
+  organizationSlug: string;
+}>;
+
+
+export type SdkCatalogSitemapPagesQuery = { organization: { id: string, activeWebPages: Array<{ id: string, path: string, updatedAt: string, noindex: boolean, unlisted: boolean, availableLocales: Array<string> }> } | null };
+
 export type SdkCoachingSessionQueryVariables = Exact<{
   organizationSlug: string;
   slug: string;
@@ -1665,6 +2660,16 @@ export type SdkCoachingSessionQueryVariables = Exact<{
 
 
 export type SdkCoachingSessionQuery = { coachingSession: { id: string, title: string, slug: string, plans: Array<{ id: string, name: string | null, slug: string, sessionCount: number, sessionDurationMinutes: number | null, viewerCanOrder: boolean, salesPaused: boolean, sellingPrice: { amount: string, currency: Currency } | null, discountedPrice: { amount: string, currency: Currency } | null }> } | null };
+
+export type SdkCoachingSessionListQueryVariables = Exact<{
+  organizationSlug: string;
+  currency?: Currency | null | undefined;
+  first?: number;
+  after?: string | null | undefined;
+}>;
+
+
+export type SdkCoachingSessionListQuery = { organization: { id: string, coachingSessions: { pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ node: { id: string, slug: string, title: string, image: string | null, instructors: Array<{ isActive: boolean, organizationMember: { slug: string | null } | null }>, plans: Array<{ id: string, isPublic: boolean, sessionCount: number, sessionDurationMinutes: number | null, publicSaleState: OrderablePublicSaleState, salesPaused: boolean, subscriptionOnly: boolean, sellingPrice: { amount: string, currency: Currency } | null }> } }> } } | null };
 
 export type SdkCommunityCommentRepliesQueryVariables = Exact<{
   commentId: string | number;
@@ -1845,6 +2850,7 @@ export type SdkCommunityReactorsQuery = { node:
     | { __typename: 'AudioCourseItem', id: string }
     | { __typename: 'FormCourseItem', id: string }
     | { __typename: 'CourseSection', id: string }
+    | { __typename: 'CourseAnnouncement', id: string }
     | { __typename: 'CourseAcademicTermPricing', id: string }
     | { __typename: 'AssignmentSubmission', id: string }
     | { __typename: 'StudentQuizSubmission', id: string }
@@ -2047,6 +3053,62 @@ export type SdkCommunityReactorsQuery = { node:
     | { __typename: 'CampaignCrmSegment', id: string }
     | { __typename: 'CampaignExcludedCrmSegment', id: string }
     | { __typename: 'CommunityCommentAttachment', id: string }
+    | { __typename: 'StudentImportJob', id: string }
+    | { __typename: 'ProductVariant', id: string }
+    | { __typename: 'SubscriptionSalesLink', id: string }
+    | { __typename: 'CrmCompany', id: string }
+    | { __typename: 'CrmMeeting', id: string }
+    | { __typename: 'OrganizationMembersOnlyNotice', id: string }
+    | { __typename: 'PromotionCrmSegment', id: string }
+    | { __typename: 'SubscriptionPromotionCrmSegment', id: string }
+    | { __typename: 'EmailOptOutsExportJob', id: string }
+    | { __typename: 'PaymentMethodTestCharge', id: string }
+    | { __typename: 'CommunityPostPollOption', id: string }
+    | { __typename: 'CommunityPostPoll', id: string }
+    | { __typename: 'InstagramDmAnswer', id: string }
+    | { __typename: 'CrmView', id: string }
+    | { __typename: 'CrmScore', id: string }
+    | { __typename: 'CrmEmailMessage', id: string }
+    | { __typename: 'CrmContactSuggestion', id: string }
+    | { __typename: 'OrderableRecommendationTagExclusion', id: string }
+    | { __typename: 'PiEducationRefund', id: string }
+    | { __typename: 'PiEducationGuaranteeClaim', id: string }
+    | { __typename: 'OrderTicket', id: string }
+    | { __typename: 'CourseTranslation', id: string }
+    | { __typename: 'BundleTranslation', id: string }
+    | { __typename: 'CoachingSessionTranslation', id: string }
+    | { __typename: 'CourseAcademicTermTranslation', id: string }
+    | { __typename: 'OrgSubscriptionTierTranslation', id: string }
+    | { __typename: 'GeneratedPageOverrideTranslation', id: string }
+    | { __typename: 'WebPageTranslation', id: string }
+    | { __typename: 'WebsiteChromeTranslation', id: string }
+    | { __typename: 'LegalDocumentTranslation', id: string }
+    | { __typename: 'ContentPageTranslation', id: string }
+    | { __typename: 'ContentCategoryTranslation', id: string }
+    | { __typename: 'CourseItemTranslation', id: string }
+    | { __typename: 'CourseSectionTranslation', id: string }
+    | { __typename: 'FormTranslation', id: string }
+    | { __typename: 'CertificateTemplateTranslation', id: string }
+    | { __typename: 'CommunitySpaceTranslation', id: string }
+    | { __typename: 'SalesProfile', id: string }
+    | { __typename: 'SiteAssistantMessage', id: string }
+    | { __typename: 'SiteAssistantConversation', id: string }
+    | { __typename: 'SiteAssistantFeedback', id: string }
+    | { __typename: 'PhysicalProduct', id: string }
+    | { __typename: 'FreePracticeSet', id: string }
+    | { __typename: 'CourseReviewQuestion', id: string }
+    | { __typename: 'Review', id: string }
+    | { __typename: 'StudentOrgSubscriptionsExportJob', id: string }
+    | { __typename: 'CourseStudentRemoval', id: string }
+    | { __typename: 'LiveCourseItemAttendanceExportJob', id: string }
+    | { __typename: 'CourseAcademicTermResultsExportJob', id: string }
+    | { __typename: 'ProgressReportExportJob', id: string }
+    | { __typename: 'SiteBundleZipExportJob', id: string }
+    | { __typename: 'CoursePreRegistration', id: string }
+    | { __typename: 'ContentAuthor', id: string }
+    | { __typename: 'OrderAttendee', id: string }
+    | { __typename: 'OrderAttendeesExportJob', id: string }
+    | { __typename: 'CommunityLevelRule', id: string }
    | null };
 
 export type SdkCommunityReactorPageFragment = { pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ cursor: string, kind: CommunityReactionKind, reactedAt: string, node: { id: string, displayName: string, image: string | null, isStaff: boolean, viewerIsSelf: boolean } | null }> };
@@ -2229,6 +3291,7 @@ export type SdkCourseItemDetailQuery = { node:
     | { __typename: 'AudioCourseItem', id: string, title: string, slug: string, typeLabel: string | null, freeAccess: boolean, hidden: boolean, viewerHasAccess: boolean, releaseDate: string | null, dripType: DripType | null, dripDaysDelay: number | null, attachments: Array<{ id: string, title: string, fileName: string, fileType: string, fileSize: number }>, viewerProgress: { id: string, progress: number, status: ItemProgressStatus, updatedAt: string | null } | null, audio: { id: string, url: string | null, duration: number | null, status: AudioStatus } | null }
     | { __typename: 'FormCourseItem', id: string, title: string, slug: string, typeLabel: string | null, freeAccess: boolean, hidden: boolean, viewerHasAccess: boolean, releaseDate: string | null, dripType: DripType | null, dripDaysDelay: number | null, allowRetake: boolean, attachments: Array<{ id: string, title: string, fileName: string, fileType: string, fileSize: number }>, viewerProgress: { id: string, progress: number, status: ItemProgressStatus, updatedAt: string | null } | null, form: { id: string, title: string, slug: string } | null }
     | { __typename: 'CourseSection' }
+    | { __typename: 'CourseAnnouncement' }
     | { __typename: 'CourseAcademicTermPricing' }
     | { __typename: 'AssignmentSubmission' }
     | { __typename: 'StudentQuizSubmission' }
@@ -2431,7 +3494,81 @@ export type SdkCourseItemDetailQuery = { node:
     | { __typename: 'CampaignCrmSegment' }
     | { __typename: 'CampaignExcludedCrmSegment' }
     | { __typename: 'CommunityCommentAttachment' }
+    | { __typename: 'StudentImportJob' }
+    | { __typename: 'ProductVariant' }
+    | { __typename: 'SubscriptionSalesLink' }
+    | { __typename: 'CrmCompany' }
+    | { __typename: 'CrmMeeting' }
+    | { __typename: 'OrganizationMembersOnlyNotice' }
+    | { __typename: 'PromotionCrmSegment' }
+    | { __typename: 'SubscriptionPromotionCrmSegment' }
+    | { __typename: 'EmailOptOutsExportJob' }
+    | { __typename: 'PaymentMethodTestCharge' }
+    | { __typename: 'CommunityPostPollOption' }
+    | { __typename: 'CommunityPostPoll' }
+    | { __typename: 'InstagramDmAnswer' }
+    | { __typename: 'CrmView' }
+    | { __typename: 'CrmScore' }
+    | { __typename: 'CrmEmailMessage' }
+    | { __typename: 'CrmContactSuggestion' }
+    | { __typename: 'OrderableRecommendationTagExclusion' }
+    | { __typename: 'PiEducationRefund' }
+    | { __typename: 'PiEducationGuaranteeClaim' }
+    | { __typename: 'OrderTicket' }
+    | { __typename: 'CourseTranslation' }
+    | { __typename: 'BundleTranslation' }
+    | { __typename: 'CoachingSessionTranslation' }
+    | { __typename: 'CourseAcademicTermTranslation' }
+    | { __typename: 'OrgSubscriptionTierTranslation' }
+    | { __typename: 'GeneratedPageOverrideTranslation' }
+    | { __typename: 'WebPageTranslation' }
+    | { __typename: 'WebsiteChromeTranslation' }
+    | { __typename: 'LegalDocumentTranslation' }
+    | { __typename: 'ContentPageTranslation' }
+    | { __typename: 'ContentCategoryTranslation' }
+    | { __typename: 'CourseItemTranslation' }
+    | { __typename: 'CourseSectionTranslation' }
+    | { __typename: 'FormTranslation' }
+    | { __typename: 'CertificateTemplateTranslation' }
+    | { __typename: 'CommunitySpaceTranslation' }
+    | { __typename: 'SalesProfile' }
+    | { __typename: 'SiteAssistantMessage' }
+    | { __typename: 'SiteAssistantConversation' }
+    | { __typename: 'SiteAssistantFeedback' }
+    | { __typename: 'PhysicalProduct' }
+    | { __typename: 'FreePracticeSet' }
+    | { __typename: 'CourseReviewQuestion' }
+    | { __typename: 'Review' }
+    | { __typename: 'StudentOrgSubscriptionsExportJob' }
+    | { __typename: 'CourseStudentRemoval' }
+    | { __typename: 'LiveCourseItemAttendanceExportJob' }
+    | { __typename: 'CourseAcademicTermResultsExportJob' }
+    | { __typename: 'ProgressReportExportJob' }
+    | { __typename: 'SiteBundleZipExportJob' }
+    | { __typename: 'CoursePreRegistration' }
+    | { __typename: 'ContentAuthor' }
+    | { __typename: 'OrderAttendee' }
+    | { __typename: 'OrderAttendeesExportJob' }
+    | { __typename: 'CommunityLevelRule' }
    | null };
+
+export type SdkCourseListingQueryVariables = Exact<{
+  organizationSlug: string;
+  currency?: Currency | null | undefined;
+  after?: string | null | undefined;
+}>;
+
+
+export type SdkCourseListingQuery = { organization: { id: string, courses: { pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ node: { id: string, slug: string, title: string, unlisted: boolean, image: string | null, tags: Array<{ slug: string }>, customFieldValues: Array<{ value: unknown, fieldDefinition: { title: string, validationSchema: unknown } }>, currentAcademicTerm: { id: string, publicSaleState: OrderablePublicSaleState, salesPaused: boolean, sellingPrice: { amount: string, currency: Currency } | null, academicTerm: { startDate: string | null } | null, instructors: Array<{ hidden: boolean, organizationMember: { slug: string | null, givenName: string | null, lastName: string | null } | null }> } | null } }> } } | null };
+
+export type SdkCourseTermStateQueryVariables = Exact<{
+  organizationSlug: string;
+  slug: string;
+  currency?: Currency | null | undefined;
+}>;
+
+
+export type SdkCourseTermStateQuery = { course: { id: string, viewerEnrolledAcademicTerm: { id: string, slug: string } | null, currentAcademicTerm: { id: string, publicSaleState: OrderablePublicSaleState, salesPaused: boolean, sellingPrice: { amount: string, currency: Currency } | null, discountedPrice: { amount: string, currency: Currency } | null } | null } | null };
 
 export type SdkCreateCommunityAttachmentUploadMutationVariables = Exact<{
   input: CreateCommunityAttachmentUploadInput;
@@ -2460,6 +3597,13 @@ export type SdkCreateDraftAssignmentSubmissionMutationVariables = Exact<{
 
 
 export type SdkCreateDraftAssignmentSubmissionMutation = { createDraftAssignmentSubmission: { assignmentSubmission: { id: string, status: AssignmentSubmissionStatus, freeResponseAnswer: unknown, grade: number | null, gradeFeedback: unknown, createdAt: string, submittedAt: string | null, gradedAt: string | null, attachments: Array<{ id: string, title: string, fileName: string, fileType: string, fileSize: number }> } | null, userErrors: Array<{ code: UserErrorCode, field: Array<string>, message: string }> } };
+
+export type SdkCreateFormQuestionAttachmentUploadMutationVariables = Exact<{
+  input: CreateFormQuestionAttachmentUploadInput;
+}>;
+
+
+export type SdkCreateFormQuestionAttachmentUploadMutation = { createFormQuestionAttachmentUpload: { uploadId: string | null, apiUrl: string | null, formFields: unknown, maxBytes: number | null, userErrors: Array<{ code: UserErrorCode, field: Array<string>, message: string, params: unknown, retryAfterSeconds: number | null }> } };
 
 export type SdkCreateForumPostMutationVariables = Exact<{
   input: CreateForumPostInput;
@@ -2618,6 +3762,7 @@ export type SdkCurriculumQuery = { node:
     | { __typename: 'AudioCourseItem' }
     | { __typename: 'FormCourseItem' }
     | { __typename: 'CourseSection' }
+    | { __typename: 'CourseAnnouncement' }
     | { __typename: 'CourseAcademicTermPricing' }
     | { __typename: 'AssignmentSubmission' }
     | { __typename: 'StudentQuizSubmission' }
@@ -2820,6 +3965,62 @@ export type SdkCurriculumQuery = { node:
     | { __typename: 'CampaignCrmSegment' }
     | { __typename: 'CampaignExcludedCrmSegment' }
     | { __typename: 'CommunityCommentAttachment' }
+    | { __typename: 'StudentImportJob' }
+    | { __typename: 'ProductVariant' }
+    | { __typename: 'SubscriptionSalesLink' }
+    | { __typename: 'CrmCompany' }
+    | { __typename: 'CrmMeeting' }
+    | { __typename: 'OrganizationMembersOnlyNotice' }
+    | { __typename: 'PromotionCrmSegment' }
+    | { __typename: 'SubscriptionPromotionCrmSegment' }
+    | { __typename: 'EmailOptOutsExportJob' }
+    | { __typename: 'PaymentMethodTestCharge' }
+    | { __typename: 'CommunityPostPollOption' }
+    | { __typename: 'CommunityPostPoll' }
+    | { __typename: 'InstagramDmAnswer' }
+    | { __typename: 'CrmView' }
+    | { __typename: 'CrmScore' }
+    | { __typename: 'CrmEmailMessage' }
+    | { __typename: 'CrmContactSuggestion' }
+    | { __typename: 'OrderableRecommendationTagExclusion' }
+    | { __typename: 'PiEducationRefund' }
+    | { __typename: 'PiEducationGuaranteeClaim' }
+    | { __typename: 'OrderTicket' }
+    | { __typename: 'CourseTranslation' }
+    | { __typename: 'BundleTranslation' }
+    | { __typename: 'CoachingSessionTranslation' }
+    | { __typename: 'CourseAcademicTermTranslation' }
+    | { __typename: 'OrgSubscriptionTierTranslation' }
+    | { __typename: 'GeneratedPageOverrideTranslation' }
+    | { __typename: 'WebPageTranslation' }
+    | { __typename: 'WebsiteChromeTranslation' }
+    | { __typename: 'LegalDocumentTranslation' }
+    | { __typename: 'ContentPageTranslation' }
+    | { __typename: 'ContentCategoryTranslation' }
+    | { __typename: 'CourseItemTranslation' }
+    | { __typename: 'CourseSectionTranslation' }
+    | { __typename: 'FormTranslation' }
+    | { __typename: 'CertificateTemplateTranslation' }
+    | { __typename: 'CommunitySpaceTranslation' }
+    | { __typename: 'SalesProfile' }
+    | { __typename: 'SiteAssistantMessage' }
+    | { __typename: 'SiteAssistantConversation' }
+    | { __typename: 'SiteAssistantFeedback' }
+    | { __typename: 'PhysicalProduct' }
+    | { __typename: 'FreePracticeSet' }
+    | { __typename: 'CourseReviewQuestion' }
+    | { __typename: 'Review' }
+    | { __typename: 'StudentOrgSubscriptionsExportJob' }
+    | { __typename: 'CourseStudentRemoval' }
+    | { __typename: 'LiveCourseItemAttendanceExportJob' }
+    | { __typename: 'CourseAcademicTermResultsExportJob' }
+    | { __typename: 'ProgressReportExportJob' }
+    | { __typename: 'SiteBundleZipExportJob' }
+    | { __typename: 'CoursePreRegistration' }
+    | { __typename: 'ContentAuthor' }
+    | { __typename: 'OrderAttendee' }
+    | { __typename: 'OrderAttendeesExportJob' }
+    | { __typename: 'CommunityLevelRule' }
    | null };
 
 export type SdkDeleteCommunityCommentMutationVariables = Exact<{
@@ -2843,6 +4044,13 @@ export type SdkDigitalProductQueryVariables = Exact<{
 
 
 export type SdkDigitalProductQuery = { digitalProduct: { id: string, title: string, slug: string, shortDescription: string | null, viewerCanOrder: boolean, viewerBlockedByPurchaseGate: boolean, viewerCanOrderAsGift: boolean, salesPaused: boolean, remainingCapacity: number | null, sellingPrice: { amount: string, currency: Currency } | null, discountedPrice: { amount: string, currency: Currency } | null } | null };
+
+export type SdkFinishFreePracticeRunMutationVariables = Exact<{
+  input: FinishFreePracticeRunInput;
+}>;
+
+
+export type SdkFinishFreePracticeRunMutation = { finishFreePracticeRun: { score: number | null, total: number | null, userErrors: Array<{ code: UserErrorCode, field: Array<string>, message: string, params: unknown, retryAfterSeconds: number | null }> } };
 
 export type SdkFormQueryVariables = Exact<{
   organizationSlug: string;
@@ -2991,6 +4199,7 @@ export type SdkForumQuery = { node:
     | { __typename: 'AudioCourseItem' }
     | { __typename: 'FormCourseItem' }
     | { __typename: 'CourseSection' }
+    | { __typename: 'CourseAnnouncement' }
     | { __typename: 'CourseAcademicTermPricing' }
     | { __typename: 'AssignmentSubmission' }
     | { __typename: 'StudentQuizSubmission' }
@@ -3193,6 +4402,62 @@ export type SdkForumQuery = { node:
     | { __typename: 'CampaignCrmSegment' }
     | { __typename: 'CampaignExcludedCrmSegment' }
     | { __typename: 'CommunityCommentAttachment' }
+    | { __typename: 'StudentImportJob' }
+    | { __typename: 'ProductVariant' }
+    | { __typename: 'SubscriptionSalesLink' }
+    | { __typename: 'CrmCompany' }
+    | { __typename: 'CrmMeeting' }
+    | { __typename: 'OrganizationMembersOnlyNotice' }
+    | { __typename: 'PromotionCrmSegment' }
+    | { __typename: 'SubscriptionPromotionCrmSegment' }
+    | { __typename: 'EmailOptOutsExportJob' }
+    | { __typename: 'PaymentMethodTestCharge' }
+    | { __typename: 'CommunityPostPollOption' }
+    | { __typename: 'CommunityPostPoll' }
+    | { __typename: 'InstagramDmAnswer' }
+    | { __typename: 'CrmView' }
+    | { __typename: 'CrmScore' }
+    | { __typename: 'CrmEmailMessage' }
+    | { __typename: 'CrmContactSuggestion' }
+    | { __typename: 'OrderableRecommendationTagExclusion' }
+    | { __typename: 'PiEducationRefund' }
+    | { __typename: 'PiEducationGuaranteeClaim' }
+    | { __typename: 'OrderTicket' }
+    | { __typename: 'CourseTranslation' }
+    | { __typename: 'BundleTranslation' }
+    | { __typename: 'CoachingSessionTranslation' }
+    | { __typename: 'CourseAcademicTermTranslation' }
+    | { __typename: 'OrgSubscriptionTierTranslation' }
+    | { __typename: 'GeneratedPageOverrideTranslation' }
+    | { __typename: 'WebPageTranslation' }
+    | { __typename: 'WebsiteChromeTranslation' }
+    | { __typename: 'LegalDocumentTranslation' }
+    | { __typename: 'ContentPageTranslation' }
+    | { __typename: 'ContentCategoryTranslation' }
+    | { __typename: 'CourseItemTranslation' }
+    | { __typename: 'CourseSectionTranslation' }
+    | { __typename: 'FormTranslation' }
+    | { __typename: 'CertificateTemplateTranslation' }
+    | { __typename: 'CommunitySpaceTranslation' }
+    | { __typename: 'SalesProfile' }
+    | { __typename: 'SiteAssistantMessage' }
+    | { __typename: 'SiteAssistantConversation' }
+    | { __typename: 'SiteAssistantFeedback' }
+    | { __typename: 'PhysicalProduct' }
+    | { __typename: 'FreePracticeSet' }
+    | { __typename: 'CourseReviewQuestion' }
+    | { __typename: 'Review' }
+    | { __typename: 'StudentOrgSubscriptionsExportJob' }
+    | { __typename: 'CourseStudentRemoval' }
+    | { __typename: 'LiveCourseItemAttendanceExportJob' }
+    | { __typename: 'CourseAcademicTermResultsExportJob' }
+    | { __typename: 'ProgressReportExportJob' }
+    | { __typename: 'SiteBundleZipExportJob' }
+    | { __typename: 'CoursePreRegistration' }
+    | { __typename: 'ContentAuthor' }
+    | { __typename: 'OrderAttendee' }
+    | { __typename: 'OrderAttendeesExportJob' }
+    | { __typename: 'CommunityLevelRule' }
    | null };
 
 export type SdkForumPostQueryVariables = Exact<{
@@ -3313,6 +4578,7 @@ export type SdkForumPostQuery = { node:
     | { __typename: 'AudioCourseItem' }
     | { __typename: 'FormCourseItem' }
     | { __typename: 'CourseSection' }
+    | { __typename: 'CourseAnnouncement' }
     | { __typename: 'CourseAcademicTermPricing' }
     | { __typename: 'AssignmentSubmission' }
     | { __typename: 'StudentQuizSubmission' }
@@ -3521,7 +4787,71 @@ export type SdkForumPostQuery = { node:
     | { __typename: 'CampaignCrmSegment' }
     | { __typename: 'CampaignExcludedCrmSegment' }
     | { __typename: 'CommunityCommentAttachment' }
+    | { __typename: 'StudentImportJob' }
+    | { __typename: 'ProductVariant' }
+    | { __typename: 'SubscriptionSalesLink' }
+    | { __typename: 'CrmCompany' }
+    | { __typename: 'CrmMeeting' }
+    | { __typename: 'OrganizationMembersOnlyNotice' }
+    | { __typename: 'PromotionCrmSegment' }
+    | { __typename: 'SubscriptionPromotionCrmSegment' }
+    | { __typename: 'EmailOptOutsExportJob' }
+    | { __typename: 'PaymentMethodTestCharge' }
+    | { __typename: 'CommunityPostPollOption' }
+    | { __typename: 'CommunityPostPoll' }
+    | { __typename: 'InstagramDmAnswer' }
+    | { __typename: 'CrmView' }
+    | { __typename: 'CrmScore' }
+    | { __typename: 'CrmEmailMessage' }
+    | { __typename: 'CrmContactSuggestion' }
+    | { __typename: 'OrderableRecommendationTagExclusion' }
+    | { __typename: 'PiEducationRefund' }
+    | { __typename: 'PiEducationGuaranteeClaim' }
+    | { __typename: 'OrderTicket' }
+    | { __typename: 'CourseTranslation' }
+    | { __typename: 'BundleTranslation' }
+    | { __typename: 'CoachingSessionTranslation' }
+    | { __typename: 'CourseAcademicTermTranslation' }
+    | { __typename: 'OrgSubscriptionTierTranslation' }
+    | { __typename: 'GeneratedPageOverrideTranslation' }
+    | { __typename: 'WebPageTranslation' }
+    | { __typename: 'WebsiteChromeTranslation' }
+    | { __typename: 'LegalDocumentTranslation' }
+    | { __typename: 'ContentPageTranslation' }
+    | { __typename: 'ContentCategoryTranslation' }
+    | { __typename: 'CourseItemTranslation' }
+    | { __typename: 'CourseSectionTranslation' }
+    | { __typename: 'FormTranslation' }
+    | { __typename: 'CertificateTemplateTranslation' }
+    | { __typename: 'CommunitySpaceTranslation' }
+    | { __typename: 'SalesProfile' }
+    | { __typename: 'SiteAssistantMessage' }
+    | { __typename: 'SiteAssistantConversation' }
+    | { __typename: 'SiteAssistantFeedback' }
+    | { __typename: 'PhysicalProduct' }
+    | { __typename: 'FreePracticeSet' }
+    | { __typename: 'CourseReviewQuestion' }
+    | { __typename: 'Review' }
+    | { __typename: 'StudentOrgSubscriptionsExportJob' }
+    | { __typename: 'CourseStudentRemoval' }
+    | { __typename: 'LiveCourseItemAttendanceExportJob' }
+    | { __typename: 'CourseAcademicTermResultsExportJob' }
+    | { __typename: 'ProgressReportExportJob' }
+    | { __typename: 'SiteBundleZipExportJob' }
+    | { __typename: 'CoursePreRegistration' }
+    | { __typename: 'ContentAuthor' }
+    | { __typename: 'OrderAttendee' }
+    | { __typename: 'OrderAttendeesExportJob' }
+    | { __typename: 'CommunityLevelRule' }
    | null };
+
+export type SdkFreePracticeSetQueryVariables = Exact<{
+  organizationSlug: string;
+  courseSlug: string;
+}>;
+
+
+export type SdkFreePracticeSetQuery = { publicFreePracticeSet: { id: string, courseId: string, courseSlug: string, courseTitle: string, total: number, questions: Array<{ id: string, position: number, question: unknown, passage: unknown, questionRich: { html: string, text: string } | null, passageRich: { html: string, text: string } | null, options: Array<{ id: string, content: unknown, isCorrect: boolean, explanation: unknown, contentRich: { html: string, text: string } | null, explanationRich: { html: string, text: string } | null }> }> } | null };
 
 export type SdkGetAttachmentUrlMutationVariables = Exact<{
   input: GetAttachmentUrlInput;
@@ -3583,6 +4913,7 @@ export type SdkMarkCartItemAsGiftMutation = { markCartItemAsGift: { cart: { id: 
           | { __typename: 'DigitalProduct', id: string }
           | { __typename: 'LiveEvent', id: string }
           | { __typename: 'OrgSubscriptionTier', id: string }
+          | { __typename: 'PhysicalProduct', id: string }
          }> } | null, userErrors: Array<{ code: UserErrorCode, field: Array<string>, message: string }> } };
 
 export type SdkMarkCommunitySpaceReadMutationVariables = Exact<{
@@ -3604,6 +4935,7 @@ export type SdkOrderQuery = { order: { id: string, slug: string, status: OrderSt
         | { __typename: 'DigitalProduct', id: string, title: string, slug: string }
         | { __typename: 'LiveEvent', id: string, title: string, slug: string }
         | { __typename: 'OrgSubscriptionTier', id: string, slug: string, tierName: string }
+        | { __typename: 'PhysicalProduct', id: string }
        | null }> } | null };
 
 export type SdkOrderableJsonLdFactsQueryVariables = Exact<{
@@ -3721,6 +5053,7 @@ export type SdkOrderableJsonLdFactsQuery = { node:
     | { __typename: 'AudioCourseItem', id: string }
     | { __typename: 'FormCourseItem', id: string }
     | { __typename: 'CourseSection', id: string }
+    | { __typename: 'CourseAnnouncement', id: string }
     | { __typename: 'CourseAcademicTermPricing', id: string }
     | { __typename: 'AssignmentSubmission', id: string }
     | { __typename: 'StudentQuizSubmission', id: string }
@@ -3923,6 +5256,62 @@ export type SdkOrderableJsonLdFactsQuery = { node:
     | { __typename: 'CampaignCrmSegment', id: string }
     | { __typename: 'CampaignExcludedCrmSegment', id: string }
     | { __typename: 'CommunityCommentAttachment', id: string }
+    | { __typename: 'StudentImportJob', id: string }
+    | { __typename: 'ProductVariant', id: string }
+    | { __typename: 'SubscriptionSalesLink', id: string }
+    | { __typename: 'CrmCompany', id: string }
+    | { __typename: 'CrmMeeting', id: string }
+    | { __typename: 'OrganizationMembersOnlyNotice', id: string }
+    | { __typename: 'PromotionCrmSegment', id: string }
+    | { __typename: 'SubscriptionPromotionCrmSegment', id: string }
+    | { __typename: 'EmailOptOutsExportJob', id: string }
+    | { __typename: 'PaymentMethodTestCharge', id: string }
+    | { __typename: 'CommunityPostPollOption', id: string }
+    | { __typename: 'CommunityPostPoll', id: string }
+    | { __typename: 'InstagramDmAnswer', id: string }
+    | { __typename: 'CrmView', id: string }
+    | { __typename: 'CrmScore', id: string }
+    | { __typename: 'CrmEmailMessage', id: string }
+    | { __typename: 'CrmContactSuggestion', id: string }
+    | { __typename: 'OrderableRecommendationTagExclusion', id: string }
+    | { __typename: 'PiEducationRefund', id: string }
+    | { __typename: 'PiEducationGuaranteeClaim', id: string }
+    | { __typename: 'OrderTicket', id: string }
+    | { __typename: 'CourseTranslation', id: string }
+    | { __typename: 'BundleTranslation', id: string }
+    | { __typename: 'CoachingSessionTranslation', id: string }
+    | { __typename: 'CourseAcademicTermTranslation', id: string }
+    | { __typename: 'OrgSubscriptionTierTranslation', id: string }
+    | { __typename: 'GeneratedPageOverrideTranslation', id: string }
+    | { __typename: 'WebPageTranslation', id: string }
+    | { __typename: 'WebsiteChromeTranslation', id: string }
+    | { __typename: 'LegalDocumentTranslation', id: string }
+    | { __typename: 'ContentPageTranslation', id: string }
+    | { __typename: 'ContentCategoryTranslation', id: string }
+    | { __typename: 'CourseItemTranslation', id: string }
+    | { __typename: 'CourseSectionTranslation', id: string }
+    | { __typename: 'FormTranslation', id: string }
+    | { __typename: 'CertificateTemplateTranslation', id: string }
+    | { __typename: 'CommunitySpaceTranslation', id: string }
+    | { __typename: 'SalesProfile', id: string }
+    | { __typename: 'SiteAssistantMessage', id: string }
+    | { __typename: 'SiteAssistantConversation', id: string }
+    | { __typename: 'SiteAssistantFeedback', id: string }
+    | { __typename: 'PhysicalProduct', publicSaleState: OrderablePublicSaleState, id: string, sellingPrice: { amount: string, currency: Currency } | null, discountedPrice: { amount: string, currency: Currency } | null }
+    | { __typename: 'FreePracticeSet', id: string }
+    | { __typename: 'CourseReviewQuestion', id: string }
+    | { __typename: 'Review', id: string }
+    | { __typename: 'StudentOrgSubscriptionsExportJob', id: string }
+    | { __typename: 'CourseStudentRemoval', id: string }
+    | { __typename: 'LiveCourseItemAttendanceExportJob', id: string }
+    | { __typename: 'CourseAcademicTermResultsExportJob', id: string }
+    | { __typename: 'ProgressReportExportJob', id: string }
+    | { __typename: 'SiteBundleZipExportJob', id: string }
+    | { __typename: 'CoursePreRegistration', id: string }
+    | { __typename: 'ContentAuthor', id: string }
+    | { __typename: 'OrderAttendee', id: string }
+    | { __typename: 'OrderAttendeesExportJob', id: string }
+    | { __typename: 'CommunityLevelRule', id: string }
    | null };
 
 export type SdkOrgSubscriptionProductsQueryVariables = Exact<{
@@ -3957,6 +5346,15 @@ export type SdkPublicCommunityEventSeriesQueryVariables = Exact<{
 
 export type SdkPublicCommunityEventSeriesQuery = { publicCommunityEventSeriesTeaser: { id: string, seriesId: string, title: string, timezone: string, accessType: PublicCommunityEventAccess, hasEnded: boolean, upcomingOccurrenceCount: number, spaceName: string, hostName: string | null, hostNames: Array<string>, locationType: CommunityEventLocationType, venueName: string | null, addressLine: string | null, city: string | null, locationText: string | null, description: unknown, image: string | null, descriptionRich: { html: string, text: string } | null, recurrence: { frequency: RecurrenceFrequency, interval: number, weekdays: Array<RecurrenceWeekday>, monthlyMode: MonthlyRecurrenceMode | null, nthWeekday: RecurrenceWeekday | null, nthOrdinal: number | null, startDate: string, startTime: string, timezone: string, until: string | null, count: number | null } | null, nextOccurrence: { id: string, eventId: string, startAt: string, endAt: string | null, timezone: string, isFull: boolean, isCancelled: boolean, goingCount: number | null } | null, upcomingOccurrences: Array<{ id: string, eventId: string, title: string, startAt: string, endAt: string | null, timezone: string, isFull: boolean, isCancelled: boolean, goingCount: number | null }>, tags: Array<{ id: string, name: string, slug: string, color: string | null }>, unlockingTiers: Array<{ name: string, slug: string }> } | null };
 
+export type SdkPublicMembersQueryVariables = Exact<{
+  organizationSlug: string;
+  first?: number;
+  after?: string | null | undefined;
+}>;
+
+
+export type SdkPublicMembersQuery = { organization: { id: string, membersConnection: { pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ node: { slug: string | null, givenName: string | null, lastName: string | null, title: string | null, image: string | null, publicPagePath: string | null } }> } } | null };
+
 export type SdkRemoveCartOrderableMutationVariables = Exact<{
   input: RemoveCartOrderableInput;
 }>;
@@ -3969,6 +5367,7 @@ export type SdkRemoveCartOrderableMutation = { removeCartOrderable: { cart: { id
           | { __typename: 'DigitalProduct', id: string }
           | { __typename: 'LiveEvent', id: string }
           | { __typename: 'OrgSubscriptionTier', id: string }
+          | { __typename: 'PhysicalProduct', id: string }
          }> } | null, userErrors: Array<{ code: UserErrorCode, field: Array<string>, message: string }> } };
 
 export type SdkRemoveCouponCodeMutationVariables = Exact<{
@@ -3998,6 +5397,18 @@ export type SdkResetPasswordMutationVariables = Exact<{
 
 
 export type SdkResetPasswordMutation = { resetStudentPassword: { credentials: { accessToken: string } | null, userErrors: Array<{ code: UserErrorCode, field: Array<string>, message: string }> } };
+
+export type SdkReviewsQueryVariables = Exact<{
+  organizationSlug: string;
+  courseId?: string | number | null | undefined;
+  minRating?: number | null | undefined;
+  sort?: ReviewSort | null | undefined;
+  first?: number;
+  after?: string | null | undefined;
+}>;
+
+
+export type SdkReviewsQuery = { organization: { id: string, reviewSummary: { average: number | null, count: number }, reviews: { pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ cursor: string, node: { id: string, authorName: string | null, authorTitle: string | null, rating: number, body: string | null, createdAt: string, course: { id: string, title: string } } }> } } | null };
 
 export type SdkRsvpToCommunityEventMutationVariables = Exact<{
   input: RsvpToCommunityEventInput;
@@ -4034,6 +5445,13 @@ export type SdkStartFormSessionMutationVariables = Exact<{
 
 export type SdkStartFormSessionMutation = { startFormSession: { anonAccessToken: string | null, formSession: { id: string, status: FormSessionStatus } | null, userErrors: Array<{ code: UserErrorCode, field: Array<string>, message: string }> } };
 
+export type SdkStartFreePracticeRunMutationVariables = Exact<{
+  input: StartFreePracticeRunInput;
+}>;
+
+
+export type SdkStartFreePracticeRunMutation = { startFreePracticeRun: { runId: string | null, anonAccessToken: string | null, total: number | null, userErrors: Array<{ code: UserErrorCode, field: Array<string>, message: string, params: unknown, retryAfterSeconds: number | null }> } };
+
 export type SdkSubmitAssignmentSubmissionMutationVariables = Exact<{
   input: SubmitAssignmentSubmissionInput;
 }>;
@@ -4047,6 +5465,13 @@ export type SdkSubmitFormQuestionsMutationVariables = Exact<{
 
 
 export type SdkSubmitFormQuestionsMutation = { submitFormQuestions: { formSession: { id: string, status: FormSessionStatus, finishedAt: string | null } | null, userErrors: Array<{ code: UserErrorCode, field: Array<string>, message: string }> } };
+
+export type SdkSubmitFreePracticeEmailMutationVariables = Exact<{
+  input: SubmitFreePracticeEmailInput;
+}>;
+
+
+export type SdkSubmitFreePracticeEmailMutation = { submitFreePracticeEmail: { submitted: boolean, userErrors: Array<{ code: UserErrorCode, field: Array<string>, message: string, params: unknown, retryAfterSeconds: number | null }> } };
 
 export type SdkSubmitQuizMutationVariables = Exact<{
   input: SubmitQuizInput;
@@ -4244,6 +5669,7 @@ export type SdkVideoPlaybackQuery = { node:
     | { __typename: 'AudioCourseItem' }
     | { __typename: 'FormCourseItem' }
     | { __typename: 'CourseSection' }
+    | { __typename: 'CourseAnnouncement' }
     | { __typename: 'CourseAcademicTermPricing' }
     | { __typename: 'AssignmentSubmission' }
     | { __typename: 'StudentQuizSubmission' }
@@ -4446,6 +5872,62 @@ export type SdkVideoPlaybackQuery = { node:
     | { __typename: 'CampaignCrmSegment' }
     | { __typename: 'CampaignExcludedCrmSegment' }
     | { __typename: 'CommunityCommentAttachment' }
+    | { __typename: 'StudentImportJob' }
+    | { __typename: 'ProductVariant' }
+    | { __typename: 'SubscriptionSalesLink' }
+    | { __typename: 'CrmCompany' }
+    | { __typename: 'CrmMeeting' }
+    | { __typename: 'OrganizationMembersOnlyNotice' }
+    | { __typename: 'PromotionCrmSegment' }
+    | { __typename: 'SubscriptionPromotionCrmSegment' }
+    | { __typename: 'EmailOptOutsExportJob' }
+    | { __typename: 'PaymentMethodTestCharge' }
+    | { __typename: 'CommunityPostPollOption' }
+    | { __typename: 'CommunityPostPoll' }
+    | { __typename: 'InstagramDmAnswer' }
+    | { __typename: 'CrmView' }
+    | { __typename: 'CrmScore' }
+    | { __typename: 'CrmEmailMessage' }
+    | { __typename: 'CrmContactSuggestion' }
+    | { __typename: 'OrderableRecommendationTagExclusion' }
+    | { __typename: 'PiEducationRefund' }
+    | { __typename: 'PiEducationGuaranteeClaim' }
+    | { __typename: 'OrderTicket' }
+    | { __typename: 'CourseTranslation' }
+    | { __typename: 'BundleTranslation' }
+    | { __typename: 'CoachingSessionTranslation' }
+    | { __typename: 'CourseAcademicTermTranslation' }
+    | { __typename: 'OrgSubscriptionTierTranslation' }
+    | { __typename: 'GeneratedPageOverrideTranslation' }
+    | { __typename: 'WebPageTranslation' }
+    | { __typename: 'WebsiteChromeTranslation' }
+    | { __typename: 'LegalDocumentTranslation' }
+    | { __typename: 'ContentPageTranslation' }
+    | { __typename: 'ContentCategoryTranslation' }
+    | { __typename: 'CourseItemTranslation' }
+    | { __typename: 'CourseSectionTranslation' }
+    | { __typename: 'FormTranslation' }
+    | { __typename: 'CertificateTemplateTranslation' }
+    | { __typename: 'CommunitySpaceTranslation' }
+    | { __typename: 'SalesProfile' }
+    | { __typename: 'SiteAssistantMessage' }
+    | { __typename: 'SiteAssistantConversation' }
+    | { __typename: 'SiteAssistantFeedback' }
+    | { __typename: 'PhysicalProduct' }
+    | { __typename: 'FreePracticeSet' }
+    | { __typename: 'CourseReviewQuestion' }
+    | { __typename: 'Review' }
+    | { __typename: 'StudentOrgSubscriptionsExportJob' }
+    | { __typename: 'CourseStudentRemoval' }
+    | { __typename: 'LiveCourseItemAttendanceExportJob' }
+    | { __typename: 'CourseAcademicTermResultsExportJob' }
+    | { __typename: 'ProgressReportExportJob' }
+    | { __typename: 'SiteBundleZipExportJob' }
+    | { __typename: 'CoursePreRegistration' }
+    | { __typename: 'ContentAuthor' }
+    | { __typename: 'OrderAttendee' }
+    | { __typename: 'OrderAttendeesExportJob' }
+    | { __typename: 'CommunityLevelRule' }
    | null };
 
 export type SdkVideoWatchStateQueryVariables = Exact<{
@@ -4563,6 +6045,7 @@ export type SdkVideoWatchStateQuery = { node:
     | { __typename: 'AudioCourseItem' }
     | { __typename: 'FormCourseItem' }
     | { __typename: 'CourseSection' }
+    | { __typename: 'CourseAnnouncement' }
     | { __typename: 'CourseAcademicTermPricing' }
     | { __typename: 'AssignmentSubmission' }
     | { __typename: 'StudentQuizSubmission' }
@@ -4765,6 +6248,62 @@ export type SdkVideoWatchStateQuery = { node:
     | { __typename: 'CampaignCrmSegment' }
     | { __typename: 'CampaignExcludedCrmSegment' }
     | { __typename: 'CommunityCommentAttachment' }
+    | { __typename: 'StudentImportJob' }
+    | { __typename: 'ProductVariant' }
+    | { __typename: 'SubscriptionSalesLink' }
+    | { __typename: 'CrmCompany' }
+    | { __typename: 'CrmMeeting' }
+    | { __typename: 'OrganizationMembersOnlyNotice' }
+    | { __typename: 'PromotionCrmSegment' }
+    | { __typename: 'SubscriptionPromotionCrmSegment' }
+    | { __typename: 'EmailOptOutsExportJob' }
+    | { __typename: 'PaymentMethodTestCharge' }
+    | { __typename: 'CommunityPostPollOption' }
+    | { __typename: 'CommunityPostPoll' }
+    | { __typename: 'InstagramDmAnswer' }
+    | { __typename: 'CrmView' }
+    | { __typename: 'CrmScore' }
+    | { __typename: 'CrmEmailMessage' }
+    | { __typename: 'CrmContactSuggestion' }
+    | { __typename: 'OrderableRecommendationTagExclusion' }
+    | { __typename: 'PiEducationRefund' }
+    | { __typename: 'PiEducationGuaranteeClaim' }
+    | { __typename: 'OrderTicket' }
+    | { __typename: 'CourseTranslation' }
+    | { __typename: 'BundleTranslation' }
+    | { __typename: 'CoachingSessionTranslation' }
+    | { __typename: 'CourseAcademicTermTranslation' }
+    | { __typename: 'OrgSubscriptionTierTranslation' }
+    | { __typename: 'GeneratedPageOverrideTranslation' }
+    | { __typename: 'WebPageTranslation' }
+    | { __typename: 'WebsiteChromeTranslation' }
+    | { __typename: 'LegalDocumentTranslation' }
+    | { __typename: 'ContentPageTranslation' }
+    | { __typename: 'ContentCategoryTranslation' }
+    | { __typename: 'CourseItemTranslation' }
+    | { __typename: 'CourseSectionTranslation' }
+    | { __typename: 'FormTranslation' }
+    | { __typename: 'CertificateTemplateTranslation' }
+    | { __typename: 'CommunitySpaceTranslation' }
+    | { __typename: 'SalesProfile' }
+    | { __typename: 'SiteAssistantMessage' }
+    | { __typename: 'SiteAssistantConversation' }
+    | { __typename: 'SiteAssistantFeedback' }
+    | { __typename: 'PhysicalProduct' }
+    | { __typename: 'FreePracticeSet' }
+    | { __typename: 'CourseReviewQuestion' }
+    | { __typename: 'Review' }
+    | { __typename: 'StudentOrgSubscriptionsExportJob' }
+    | { __typename: 'CourseStudentRemoval' }
+    | { __typename: 'LiveCourseItemAttendanceExportJob' }
+    | { __typename: 'CourseAcademicTermResultsExportJob' }
+    | { __typename: 'ProgressReportExportJob' }
+    | { __typename: 'SiteBundleZipExportJob' }
+    | { __typename: 'CoursePreRegistration' }
+    | { __typename: 'ContentAuthor' }
+    | { __typename: 'OrderAttendee' }
+    | { __typename: 'OrderAttendeesExportJob' }
+    | { __typename: 'CommunityLevelRule' }
    | null };
 
 export type SdkViewerCertificatesQueryVariables = Exact<{
@@ -4775,6 +6314,14 @@ export type SdkViewerCertificatesQueryVariables = Exact<{
 
 
 export type SdkViewerCertificatesQuery = { studentCertificates: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ cursor: string, node: { id: string, certificateNumber: string | null, issuedAt: string, revokedAt: string | null, status: StudentCertificateStatus, publicUrl: string, linkedInAddUrl: string | null, courseAcademicTerm: { id: string, title: string, slug: string } | null } }> } };
+
+export type SdkViewerCourseAccessQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type SdkViewerCourseAccessQuery = { viewer:
+    | { __typename: 'User' }
+    | { __typename: 'OrganizationStudent', enrollments: Array<{ accessSource: CourseAcademicTermStudentAccessSource, accessExpiresAt: string | null, courseAcademicTerm: { id: string, slug: string, title: string, course: { id: string, slug: string, title: string } | null } | null, progress: { overallProgress: number, completedItemsCount: number, totalItemsCount: number } | null }> }
+   | null };
 
 export type SdkViewerEnrollmentsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -4802,10 +6349,15 @@ export type SdkViewerOrgSubscriptionsQueryVariables = Exact<{
 
 export type SdkViewerOrgSubscriptionsQuery = { organization: { id: string, viewerStudentOrgSubscriptions: Array<{ id: string, status: StudentOrgSubscriptionStatus, grantsAccess: boolean, currentPeriodEnd: string | null, cancelAtPeriodEnd: boolean, isLifetime: boolean, canConvertToPaid: boolean, renewalCardNotice: { endsAt: string, showFrom: string, dismissible: boolean } | null, tier: { id: string, name: string, slug: string } }> } | null };
 
+export type SdkViewerProfileQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type SdkViewerProfileQuery = { viewer:
+    | { __typename: 'User', id: string, email: string, givenName: string | null, lastName: string | null, image: string | null }
+    | { __typename: 'OrganizationStudent', id: string, email: string, givenName: string | null, lastName: string | null, image: string | null }
+   | null };
+
 export type SdkViewerSessionQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type SdkViewerSessionQuery = { viewer:
-    | { __typename: 'User', id: string, email: string, givenName: string | null, lastName: string | null }
-    | { __typename: 'OrganizationStudent', id: string, email: string, givenName: string | null, lastName: string | null }
-   | null };
+export type SdkViewerSessionQuery = { viewerSession: { isSignedIn: boolean, displayName: string | null, avatarUrl: string | null, studentIdHash: string | null } };

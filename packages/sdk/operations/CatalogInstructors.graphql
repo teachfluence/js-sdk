@@ -1,0 +1,46 @@
+query SdkCatalogInstructors(
+  $organizationSlug: String!
+  $first: Int! = 50
+  $after: String
+  $query: String
+  $tagIds: [ID!]
+  $sort: OrganizationMemberSortInput
+) {
+  organization(slug: $organizationSlug) {
+    id
+    membersConnection(
+      first: $first
+      after: $after
+      query: $query
+      tagIds: $tagIds
+      sort: $sort
+      isPublic: true
+    ) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        cursor
+        node {
+          id
+          slug
+          givenName
+          lastName
+          title
+          bio
+          image(size: 512)
+          publicPagePath
+          tags {
+            id
+            name
+            slug
+            color
+            icon
+          }
+        }
+      }
+    }
+  }
+}

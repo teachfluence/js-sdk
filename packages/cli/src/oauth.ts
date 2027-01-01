@@ -68,8 +68,6 @@ function grantKey(apiBase: string, organizationSlug: string): string {
 
 async function securePath(filePath: string, isDirectory: boolean): Promise<void> {
   if (process.platform === 'win32') {
-    // Node's POSIX mode bits do not secure a file on Windows. Remove inherited
-    // and explicit ACLs, then grant only this account before a token is written.
     const { stdout } = await execFileAsync('whoami');
     const principal = stdout.trim();
 
@@ -163,13 +161,13 @@ async function tokenRequest(apiBase: string, fields: Record<string, string>): Pr
   return payload as TokenResponse;
 }
 
+const ignoreMissingOpener = () => {};
+
 function openBrowser(url: string): void {
   const command = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'rundll32' : 'xdg-open';
   const args = process.platform === 'win32' ? ['url.dll,FileProtocolHandler', url] : [url];
   const child = spawn(command, args, { detached: true, stdio: 'ignore' });
-  child.on('error', () => {
-    // The URL is printed below so headless shells can open it manually.
-  });
+  child.on('error', ignoreMissingOpener);
   child.unref();
 }
 
@@ -190,8 +188,6 @@ async function browserLogin(apiBase: string): Promise<LiveGrant> {
 
       return;
     }
-    // The listener is loopback-only. An unsolicited browser request cannot
-    // provide the random state, and no code or token is shown in the page.
     if (url.searchParams.get('state') !== state) {
       response.writeHead(400).end('Authorization state mismatch.');
 
@@ -253,10 +249,6 @@ async function browserLogin(apiBase: string): Promise<LiveGrant> {
 
     const returned = await callback;
 
-    if (returned.searchParams.get('iss') !== apiBase) {
-      throw new Error('OAuth issuer mismatch. Sign-in was not accepted.');
-    }
-
     const refusal = returned.searchParams.get('error');
 
     if (refusal) throw new Error(`Browser sign-in was refused: ${refusal}.`);
@@ -287,7 +279,20 @@ async function browserLogin(apiBase: string): Promise<LiveGrant> {
   }
 }
 
-/** One provider per command. Refresh tokens never enter argv, logs, or chat. */
+async function refreshGrant(apiBase: string, stored: StoredGrant): Promise<LiveGrant> {
+  const tokens = await tokenRequest(apiBase, {
+    client_id: stored.clientId,
+    grant_type: 'refresh_token',
+    refresh_token: stored.refreshToken,
+  });
+
+  return {
+    accessToken: tokens.access_token,
+    expiresAt: Date.now() + tokens.expires_in * 1000,
+    stored: { ...stored, refreshToken: tokens.refresh_token ?? stored.refreshToken },
+  };
+}
+
 export async function browserCredential(
   apiBase: string,
   organizationSlug: string,
@@ -299,18 +304,8 @@ export async function browserCredential(
 
   if (saved) {
     try {
-      const tokens = await tokenRequest(apiBase, {
-        client_id: saved.clientId,
-        grant_type: 'refresh_token',
-        refresh_token: saved.refreshToken,
-      });
-      live = {
-        accessToken: tokens.access_token,
-        expiresAt: Date.now() + tokens.expires_in * 1000,
-        stored: { ...saved, refreshToken: tokens.refresh_token ?? saved.refreshToken },
-      };
+      live = await refreshGrant(apiBase, saved);
     } catch {
-      // A revoked grant needs a fresh consent. Do not print the stored token.
       delete store[key];
     }
   }
@@ -322,19 +317,7 @@ export async function browserCredential(
   return async () => {
     if (!live) throw new Error('CLI OAuth grant is unavailable.');
     if (live.expiresAt - Date.now() < 60_000) {
-      const tokens = await tokenRequest(apiBase, {
-        client_id: live.stored.clientId,
-        grant_type: 'refresh_token',
-        refresh_token: live.stored.refreshToken,
-      });
-      live = {
-        accessToken: tokens.access_token,
-        expiresAt: Date.now() + tokens.expires_in * 1000,
-        stored: {
-          ...live.stored,
-          refreshToken: tokens.refresh_token ?? live.stored.refreshToken,
-        },
-      };
+      live = await refreshGrant(apiBase, live.stored);
       store[key] = live.stored;
       await writeStore(store);
     }

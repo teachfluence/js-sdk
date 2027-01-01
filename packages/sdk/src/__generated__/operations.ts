@@ -24,10 +24,38 @@ import type {
   SdkAddCouponCodeMutationVariables,
   SdkAttachmentWatermarkJobQuery,
   SdkAttachmentWatermarkJobQueryVariables,
+  SdkCartDetailQuery,
+  SdkCartDetailQueryVariables,
   SdkCartQuery,
   SdkCartQueryVariables,
+  SdkCatalogBundleQuery,
+  SdkCatalogBundleQueryVariables,
+  SdkCatalogBundlesQuery,
+  SdkCatalogBundlesQueryVariables,
+  SdkCatalogCourseQuery,
+  SdkCatalogCourseQueryVariables,
+  SdkCatalogCourseTermsQuery,
+  SdkCatalogCourseTermsQueryVariables,
+  SdkCatalogCoursesQuery,
+  SdkCatalogCoursesQueryVariables,
+  SdkCatalogInstructorQuery,
+  SdkCatalogInstructorQueryVariables,
+  SdkCatalogInstructorsQuery,
+  SdkCatalogInstructorsQueryVariables,
+  SdkCatalogLiveEventQuery,
+  SdkCatalogLiveEventQueryVariables,
+  SdkCatalogLiveEventsQuery,
+  SdkCatalogLiveEventsQueryVariables,
+  SdkCatalogMegaMenuQuery,
+  SdkCatalogMegaMenuQueryVariables,
   SdkCatalogQuery,
   SdkCatalogQueryVariables,
+  SdkCatalogSitemapPagesQuery,
+  SdkCatalogSitemapPagesQueryVariables,
+  SdkCatalogSitemapQuery,
+  SdkCatalogSitemapQueryVariables,
+  SdkCoachingSessionListQuery,
+  SdkCoachingSessionListQueryVariables,
   SdkCoachingSessionQuery,
   SdkCoachingSessionQueryVariables,
   SdkCommunityCommentRepliesQuery,
@@ -58,8 +86,12 @@ import type {
   SdkCourseCustomFieldsQueryVariables,
   SdkCourseItemDetailQuery,
   SdkCourseItemDetailQueryVariables,
+  SdkCourseListingQuery,
+  SdkCourseListingQueryVariables,
   SdkCourseQuery,
   SdkCourseQueryVariables,
+  SdkCourseTermStateQuery,
+  SdkCourseTermStateQueryVariables,
   SdkCreateCommunityAttachmentUploadMutation,
   SdkCreateCommunityAttachmentUploadMutationVariables,
   SdkCreateCommunityCommentMutation,
@@ -68,6 +100,8 @@ import type {
   SdkCreateCommunityPostMutationVariables,
   SdkCreateDraftAssignmentSubmissionMutation,
   SdkCreateDraftAssignmentSubmissionMutationVariables,
+  SdkCreateFormQuestionAttachmentUploadMutation,
+  SdkCreateFormQuestionAttachmentUploadMutationVariables,
   SdkCreateForumPostCommentMutation,
   SdkCreateForumPostCommentMutationVariables,
   SdkCreateForumPostMutation,
@@ -82,12 +116,16 @@ import type {
   SdkDeleteCommunityPostMutationVariables,
   SdkDigitalProductQuery,
   SdkDigitalProductQueryVariables,
+  SdkFinishFreePracticeRunMutation,
+  SdkFinishFreePracticeRunMutationVariables,
   SdkFormQuery,
   SdkFormQueryVariables,
   SdkForumPostQuery,
   SdkForumPostQueryVariables,
   SdkForumQuery,
   SdkForumQueryVariables,
+  SdkFreePracticeSetQuery,
+  SdkFreePracticeSetQueryVariables,
   SdkGetAttachmentUrlMutation,
   SdkGetAttachmentUrlMutationVariables,
   SdkJoinCommunitySpaceMutation,
@@ -118,6 +156,8 @@ import type {
   SdkPublicCommunityEventQueryVariables,
   SdkPublicCommunityEventSeriesQuery,
   SdkPublicCommunityEventSeriesQueryVariables,
+  SdkPublicMembersQuery,
+  SdkPublicMembersQueryVariables,
   SdkRemoveCartOrderableMutation,
   SdkRemoveCartOrderableMutationVariables,
   SdkRemoveCouponCodeMutation,
@@ -128,6 +168,8 @@ import type {
   SdkRequestPasswordResetMutationVariables,
   SdkResetPasswordMutation,
   SdkResetPasswordMutationVariables,
+  SdkReviewsQuery,
+  SdkReviewsQueryVariables,
   SdkRsvpToCommunityEventMutation,
   SdkRsvpToCommunityEventMutationVariables,
   SdkSendLoginOtpMutation,
@@ -138,10 +180,14 @@ import type {
   SdkSetCommunityPostReactionMutationVariables,
   SdkStartFormSessionMutation,
   SdkStartFormSessionMutationVariables,
+  SdkStartFreePracticeRunMutation,
+  SdkStartFreePracticeRunMutationVariables,
   SdkSubmitAssignmentSubmissionMutation,
   SdkSubmitAssignmentSubmissionMutationVariables,
   SdkSubmitFormQuestionsMutation,
   SdkSubmitFormQuestionsMutationVariables,
+  SdkSubmitFreePracticeEmailMutation,
+  SdkSubmitFreePracticeEmailMutationVariables,
   SdkSubmitQuizMutation,
   SdkSubmitQuizMutationVariables,
   SdkSubscribeMailingListMutation,
@@ -170,12 +216,16 @@ import type {
   SdkVideoWatchStateQueryVariables,
   SdkViewerCertificatesQuery,
   SdkViewerCertificatesQueryVariables,
+  SdkViewerCourseAccessQuery,
+  SdkViewerCourseAccessQueryVariables,
   SdkViewerEnrollmentsQuery,
   SdkViewerEnrollmentsQueryVariables,
   SdkViewerOrdersQuery,
   SdkViewerOrdersQueryVariables,
   SdkViewerOrgSubscriptionsQuery,
   SdkViewerOrgSubscriptionsQueryVariables,
+  SdkViewerProfileQuery,
+  SdkViewerProfileQueryVariables,
   SdkViewerSessionQuery,
   SdkViewerSessionQueryVariables,
 } from './types.js';
@@ -216,6 +266,15 @@ export const SdkCart: PersistedOperation<
   operationName: 'SdkCart',
 };
 
+/** `SdkCartDetail` */
+export const SdkCartDetail: PersistedOperation<
+  SdkCartDetailQuery,
+  SdkCartDetailQueryVariables
+> = {
+  id: '9359d46309dbd60d8098094d6d5ebefce9f5677d62aebdcb467dbc9168abb358',
+  operationName: 'SdkCartDetail',
+};
+
 /** `SdkCatalog` */
 export const SdkCatalog: PersistedOperation<
   SdkCatalogQuery,
@@ -225,6 +284,114 @@ export const SdkCatalog: PersistedOperation<
   operationName: 'SdkCatalog',
 };
 
+/** `SdkCatalogBundle` */
+export const SdkCatalogBundle: PersistedOperation<
+  SdkCatalogBundleQuery,
+  SdkCatalogBundleQueryVariables
+> = {
+  id: '506489b16b572b94808c8d9d301ae7f9162d856e9e57e3a7de05596a5f2345e3',
+  operationName: 'SdkCatalogBundle',
+};
+
+/** `SdkCatalogBundles` */
+export const SdkCatalogBundles: PersistedOperation<
+  SdkCatalogBundlesQuery,
+  SdkCatalogBundlesQueryVariables
+> = {
+  id: '528abe22dd1570c4c68cb740f134fd5770e5c5d733a9defe0bd454118f48edbc',
+  operationName: 'SdkCatalogBundles',
+};
+
+/** `SdkCatalogCourse` */
+export const SdkCatalogCourse: PersistedOperation<
+  SdkCatalogCourseQuery,
+  SdkCatalogCourseQueryVariables
+> = {
+  id: '30f1a3f758baa1674bc36b90e58844a0f0fb67a325cdce702a28192efb5df565',
+  operationName: 'SdkCatalogCourse',
+};
+
+/** `SdkCatalogCourseTerms` */
+export const SdkCatalogCourseTerms: PersistedOperation<
+  SdkCatalogCourseTermsQuery,
+  SdkCatalogCourseTermsQueryVariables
+> = {
+  id: '9524b50646ef8ba0ba86acfd34b8f7f34eb50d8a975e75c76fb2b54961ee662d',
+  operationName: 'SdkCatalogCourseTerms',
+};
+
+/** `SdkCatalogCourses` */
+export const SdkCatalogCourses: PersistedOperation<
+  SdkCatalogCoursesQuery,
+  SdkCatalogCoursesQueryVariables
+> = {
+  id: '1e544930c21bcb28fee93960e7afa6d4f0611af2847f9247109d39d4be94fb79',
+  operationName: 'SdkCatalogCourses',
+};
+
+/** `SdkCatalogInstructor` */
+export const SdkCatalogInstructor: PersistedOperation<
+  SdkCatalogInstructorQuery,
+  SdkCatalogInstructorQueryVariables
+> = {
+  id: '1559171a252eaca9ad846d4f6d962943235a634901e50fe369de744ccb851933',
+  operationName: 'SdkCatalogInstructor',
+};
+
+/** `SdkCatalogInstructors` */
+export const SdkCatalogInstructors: PersistedOperation<
+  SdkCatalogInstructorsQuery,
+  SdkCatalogInstructorsQueryVariables
+> = {
+  id: '127726f3cc355f6d5657cd277196493d78277e5bbb579455aae58f61ec49960d',
+  operationName: 'SdkCatalogInstructors',
+};
+
+/** `SdkCatalogLiveEvent` */
+export const SdkCatalogLiveEvent: PersistedOperation<
+  SdkCatalogLiveEventQuery,
+  SdkCatalogLiveEventQueryVariables
+> = {
+  id: 'abd48f3889f4104f335274afb0c65da11005322d11a61e8abfbc901079ce92a3',
+  operationName: 'SdkCatalogLiveEvent',
+};
+
+/** `SdkCatalogLiveEvents` */
+export const SdkCatalogLiveEvents: PersistedOperation<
+  SdkCatalogLiveEventsQuery,
+  SdkCatalogLiveEventsQueryVariables
+> = {
+  id: 'c5efcfe3182de3c3484b8acb8886636c6fba841acdc6589c56a48fe2386ca30d',
+  operationName: 'SdkCatalogLiveEvents',
+};
+
+/** `SdkCatalogMegaMenu` */
+export const SdkCatalogMegaMenu: PersistedOperation<
+  SdkCatalogMegaMenuQuery,
+  SdkCatalogMegaMenuQueryVariables
+> = {
+  id: 'a59224f97817634b688af88cb937292d6c7684f825ab63cba5296b7c6126c408',
+  operationName: 'SdkCatalogMegaMenu',
+};
+
+/** `SdkCatalogSitemap` */
+export const SdkCatalogSitemap: PersistedOperation<
+  SdkCatalogSitemapQuery,
+  SdkCatalogSitemapQueryVariables
+> = {
+  id: '57684a61afcfb5923bef6b3f8898f4977d1118169508df64c9452356e31a6ce9',
+  operationName: 'SdkCatalogSitemap',
+};
+
+/** `SdkCatalogSitemapPages` */
+export const SdkCatalogSitemapPages: PersistedOperation<
+  SdkCatalogSitemapPagesQuery,
+  SdkCatalogSitemapPagesQueryVariables
+> = {
+  id: 'a724f669f5fb14c418b1f4d9927d37de50cefef469e1426eda930014413353fa',
+  operationName: 'SdkCatalogSitemapPages',
+};
+
 /** `SdkCoachingSession` */
 export const SdkCoachingSession: PersistedOperation<
   SdkCoachingSessionQuery,
@@ -232,6 +399,15 @@ export const SdkCoachingSession: PersistedOperation<
 > = {
   id: '43d9ac338189c0cc70dec177c50fc046a98c3dd0918833e097905def70be8c84',
   operationName: 'SdkCoachingSession',
+};
+
+/** `SdkCoachingSessionList` */
+export const SdkCoachingSessionList: PersistedOperation<
+  SdkCoachingSessionListQuery,
+  SdkCoachingSessionListQueryVariables
+> = {
+  id: 'd8bfaeed60997b5a3a10cf45e4214255adc05796cdd953367cf5508164f179a8',
+  operationName: 'SdkCoachingSessionList',
 };
 
 /** `SdkCommunityCommentReplies` */
@@ -369,6 +545,24 @@ export const SdkCourseItemDetail: PersistedOperation<
   operationName: 'SdkCourseItemDetail',
 };
 
+/** `SdkCourseListing` */
+export const SdkCourseListing: PersistedOperation<
+  SdkCourseListingQuery,
+  SdkCourseListingQueryVariables
+> = {
+  id: '22cfde32902d4ae27ba7f9de07adba1a2aeee606ba9cb1638e786566cc078b97',
+  operationName: 'SdkCourseListing',
+};
+
+/** `SdkCourseTermState` */
+export const SdkCourseTermState: PersistedOperation<
+  SdkCourseTermStateQuery,
+  SdkCourseTermStateQueryVariables
+> = {
+  id: '43ad24d960a728ef720960c28d75369a60f28665d7871dddeba829e23e73190b',
+  operationName: 'SdkCourseTermState',
+};
+
 /** `SdkCreateCommunityAttachmentUpload` */
 export const SdkCreateCommunityAttachmentUpload: PersistedOperation<
   SdkCreateCommunityAttachmentUploadMutation,
@@ -403,6 +597,15 @@ export const SdkCreateDraftAssignmentSubmission: PersistedOperation<
 > = {
   id: '7a3a9cbb1a7c3db069eda6b277db4a0c55d35a00751845a3a01343d3686584f4',
   operationName: 'SdkCreateDraftAssignmentSubmission',
+};
+
+/** `SdkCreateFormQuestionAttachmentUpload` */
+export const SdkCreateFormQuestionAttachmentUpload: PersistedOperation<
+  SdkCreateFormQuestionAttachmentUploadMutation,
+  SdkCreateFormQuestionAttachmentUploadMutationVariables
+> = {
+  id: '3949ce690c327134d0813362525955ecd1bd662cf4e6725337a142d30324f993',
+  operationName: 'SdkCreateFormQuestionAttachmentUpload',
 };
 
 /** `SdkCreateForumPost` */
@@ -468,6 +671,15 @@ export const SdkDigitalProduct: PersistedOperation<
   operationName: 'SdkDigitalProduct',
 };
 
+/** `SdkFinishFreePracticeRun` */
+export const SdkFinishFreePracticeRun: PersistedOperation<
+  SdkFinishFreePracticeRunMutation,
+  SdkFinishFreePracticeRunMutationVariables
+> = {
+  id: '02659a4c7959c97fc6cb201b2dfd995c0fbbf46e9cc42a28aa0794a7ef4cf880',
+  operationName: 'SdkFinishFreePracticeRun',
+};
+
 /** `SdkForm` */
 export const SdkForm: PersistedOperation<
   SdkFormQuery,
@@ -493,6 +705,15 @@ export const SdkForumPost: PersistedOperation<
 > = {
   id: 'bb94242dbd89070ff0c49ccd0cc1646aa4c7e10257cc8241fd54e3068c7cfb76',
   operationName: 'SdkForumPost',
+};
+
+/** `SdkFreePracticeSet` */
+export const SdkFreePracticeSet: PersistedOperation<
+  SdkFreePracticeSetQuery,
+  SdkFreePracticeSetQueryVariables
+> = {
+  id: '3be6e2cccc4300b844cd7eed6a6c6cf06c7d2ef6d92b5a486384fcb6ae5dacb2',
+  operationName: 'SdkFreePracticeSet',
 };
 
 /** `SdkGetAttachmentUrl` */
@@ -630,6 +851,15 @@ export const SdkPublicCommunityEventSeries: PersistedOperation<
   operationName: 'SdkPublicCommunityEventSeries',
 };
 
+/** `SdkPublicMembers` */
+export const SdkPublicMembers: PersistedOperation<
+  SdkPublicMembersQuery,
+  SdkPublicMembersQueryVariables
+> = {
+  id: '77274b51c6ff5610c1352dfc8b144f63290d416045960b1a0974d60a64e64a2b',
+  operationName: 'SdkPublicMembers',
+};
+
 /** `SdkRemoveCartOrderable` */
 export const SdkRemoveCartOrderable: PersistedOperation<
   SdkRemoveCartOrderableMutation,
@@ -673,6 +903,15 @@ export const SdkResetPassword: PersistedOperation<
 > = {
   id: '848f4c49a532a947721db45e47166ff02e2e3340b71718a6d1fd9b9966da86ca',
   operationName: 'SdkResetPassword',
+};
+
+/** `SdkReviews` */
+export const SdkReviews: PersistedOperation<
+  SdkReviewsQuery,
+  SdkReviewsQueryVariables
+> = {
+  id: '7199dc1b214577dc2a5628899e74e04315b11a66aa1bdcced47372adeddc47dd',
+  operationName: 'SdkReviews',
 };
 
 /** `SdkRsvpToCommunityEvent` */
@@ -720,6 +959,15 @@ export const SdkStartFormSession: PersistedOperation<
   operationName: 'SdkStartFormSession',
 };
 
+/** `SdkStartFreePracticeRun` */
+export const SdkStartFreePracticeRun: PersistedOperation<
+  SdkStartFreePracticeRunMutation,
+  SdkStartFreePracticeRunMutationVariables
+> = {
+  id: 'c52a9aa8cee4aa1d1125c6d7af1e93e235171bf0a94609b0bb790ea7e9d4c6f0',
+  operationName: 'SdkStartFreePracticeRun',
+};
+
 /** `SdkSubmitAssignmentSubmission` */
 export const SdkSubmitAssignmentSubmission: PersistedOperation<
   SdkSubmitAssignmentSubmissionMutation,
@@ -736,6 +984,15 @@ export const SdkSubmitFormQuestions: PersistedOperation<
 > = {
   id: 'f35a03f4edd49f03343b30ea3347f8f951f90cbb4022112ac9319f0c44d6aa1a',
   operationName: 'SdkSubmitFormQuestions',
+};
+
+/** `SdkSubmitFreePracticeEmail` */
+export const SdkSubmitFreePracticeEmail: PersistedOperation<
+  SdkSubmitFreePracticeEmailMutation,
+  SdkSubmitFreePracticeEmailMutationVariables
+> = {
+  id: '7950a4d49b4eb2a3a29cd68c3ae53e179648e5a58bf98005b48d86b1fc57706a',
+  operationName: 'SdkSubmitFreePracticeEmail',
 };
 
 /** `SdkSubmitQuiz` */
@@ -864,6 +1121,15 @@ export const SdkViewerCertificates: PersistedOperation<
   operationName: 'SdkViewerCertificates',
 };
 
+/** `SdkViewerCourseAccess` */
+export const SdkViewerCourseAccess: PersistedOperation<
+  SdkViewerCourseAccessQuery,
+  SdkViewerCourseAccessQueryVariables
+> = {
+  id: '552ea61c659035a2e655e7a651d65e3acfda1fe9c2d032e5438f3e1bbdd29313',
+  operationName: 'SdkViewerCourseAccess',
+};
+
 /** `SdkViewerEnrollments` */
 export const SdkViewerEnrollments: PersistedOperation<
   SdkViewerEnrollmentsQuery,
@@ -891,11 +1157,20 @@ export const SdkViewerOrgSubscriptions: PersistedOperation<
   operationName: 'SdkViewerOrgSubscriptions',
 };
 
+/** `SdkViewerProfile` */
+export const SdkViewerProfile: PersistedOperation<
+  SdkViewerProfileQuery,
+  SdkViewerProfileQueryVariables
+> = {
+  id: '4b4c643a139fa967de1f730aa9fdf1fe0bcfd9d35b800f42fe25e56c529c311b',
+  operationName: 'SdkViewerProfile',
+};
+
 /** `SdkViewerSession` */
 export const SdkViewerSession: PersistedOperation<
   SdkViewerSessionQuery,
   SdkViewerSessionQueryVariables
 > = {
-  id: '5fc79cb8f72416d9697de53c4ddf5e50fad0f4966e1d65a9bf2bb5b018c4db98',
+  id: '4edd2c6375239593ceab8d21dba3c9e8136946ad0cd8a55ce38a0b9e13a4cea4',
   operationName: 'SdkViewerSession',
 };

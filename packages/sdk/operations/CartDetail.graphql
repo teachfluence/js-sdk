@@ -1,0 +1,68 @@
+query SdkCartDetail($organizationSlug: String!, $cartId: ID) {
+  organization(slug: $organizationSlug) {
+    id
+    viewerCart(cartId: $cartId) {
+      id
+      originalPrice {
+        presentmentMoney {
+          amount
+          currency
+        }
+      }
+      discountedPrice {
+        presentmentMoney {
+          amount
+          currency
+        }
+      }
+      orderables {
+        discountedPrice {
+          presentmentMoney {
+            amount
+            currency
+          }
+        }
+        orderable {
+          __typename
+          ... on Node {
+            id
+          }
+          originalPrice {
+            amount
+            currency
+          }
+          ... on CourseAcademicTerm {
+            title
+            image
+            course {
+              title
+              image
+            }
+          }
+          ... on Bundle {
+            title
+            image
+          }
+          ... on DigitalProduct {
+            title
+            image
+          }
+          ... on LiveEvent {
+            title
+            image
+          }
+          ... on CoachingSessionPlan {
+            planName: name
+            coachingSession {
+              title
+              image
+            }
+          }
+          ... on OrgSubscriptionTier {
+            tierName: name
+          }
+        }
+      }
+    }
+  }
+}

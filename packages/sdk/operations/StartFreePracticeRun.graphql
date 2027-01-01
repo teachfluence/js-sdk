@@ -1,0 +1,14 @@
+mutation SdkStartFreePracticeRun($input: StartFreePracticeRunInput!) {
+  startFreePracticeRun(input: $input) {
+    runId
+    anonAccessToken
+    total
+    userErrors {
+      code
+      field
+      message
+      params
+      retryAfterSeconds
+    }
+  }
+}

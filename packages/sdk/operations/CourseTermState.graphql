@@ -1,0 +1,26 @@
+query SdkCourseTermState(
+  $organizationSlug: String!
+  $slug: String!
+  $currency: Currency
+) {
+  course(organizationSlug: $organizationSlug, slug: $slug) {
+    id
+    viewerEnrolledAcademicTerm {
+      id
+      slug
+    }
+    currentAcademicTerm {
+      id
+      publicSaleState
+      salesPaused
+      sellingPrice(currency: $currency) {
+        amount
+        currency
+      }
+      discountedPrice(currency: $currency) {
+        amount
+        currency
+      }
+    }
+  }
+}

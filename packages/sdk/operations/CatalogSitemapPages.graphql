@@ -1,0 +1,13 @@
+query SdkCatalogSitemapPages($organizationSlug: String!) {
+  organization(slug: $organizationSlug) {
+    id
+    activeWebPages {
+      id
+      path
+      updatedAt
+      noindex
+      unlisted
+      availableLocales
+    }
+  }
+}

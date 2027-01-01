@@ -1,0 +1,19 @@
+query SdkViewerProfile {
+  viewer {
+    __typename
+    ... on User {
+      id
+      email
+      givenName
+      lastName
+      image
+    }
+    ... on OrganizationStudent {
+      id
+      email
+      givenName
+      lastName
+      image
+    }
+  }
+}

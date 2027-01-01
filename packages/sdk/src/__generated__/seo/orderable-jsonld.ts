@@ -3,101 +3,97 @@
 import type { OrderablePublicSaleState } from './orderable-public-sale-state.js';
 
 import { hasEnded } from './event-ended.js';
+import {
+  PRODUCT_VARIANT_PARAM,
+  sameCurrencyPriceRange,
+} from './product-variant-listing.js';
 import { isSafeUrl } from './url-scheme.js';
 
 import { type EventLocationParts, eventLocationJsonLd } from './event-location-jsonld.js';
 
-/**
- * The ONE builder for the structured data a storefront publishes about a thing
- * it sells — a course, a live event, a digital product, a bundle.
- *
- * Pure: it reads normalized facts and nothing else, so every caller (the
- * generated product page and the bespoke custom-page preloaders) states the
- * same thing about the same product. A fact the caller does not know is left
- * out, never guessed. `orderable-jsonld-node.ts` reads the facts out of an
- * orderable as the public queries select it, so both kinds of page read them
- * the same way too.
- *
- * What it will not do:
- * - **Claim a sale the store is not making.** An `Offer` is stated only while
- *   the product is for sale to the public, with the availability that verdict
- *   implies for the schema type (see {@link AVAILABILITY}). A product sold only
- *   to members gets no `Offer`: the public cannot buy it, and an Offer read by
- *   a search engine is an offer to everyone. An event that has ended sells no
- *   seat, so it states none either.
- * - **Describe a Product with nothing to sell.** The type exists in this markup
- *   to carry the Offer; without one it says nothing a search engine can use,
- *   so no node is emitted at all. A Course is worth describing on its own and
- *   keeps its node.
- * - **State an Event Google cannot place.** `startDate` and `location` are the
- *   two properties Google requires of an Event; without either, no node. Its
- *   `location` is a `Place` with a `PostalAddress` (or, virtual, a
- *   `VirtualLocation`): a venue named with no address line or city locates
- *   nothing Google can read, so it is no location either.
- * - **Write an unsafe URL.** Every URL — the page, the image, an instructor's
- *   picture, the virtual location, the offer — passes `isSafeUrl`, so a stored
- *   `javascript:` or `data:` value never reaches the `<script>` block.
- */
+export interface OrderableAggregateOffer {
+  readonly '@type': 'AggregateOffer';
+  readonly highPrice: string;
+  readonly lowPrice: string;
+  readonly offerCount: number;
+  readonly offers: readonly OrderableOffer[];
+  readonly priceCurrency: string;
+}
+
+export interface OrderableBillingPriceSpecification {
+  readonly '@type': 'UnitPriceSpecification';
+  readonly billingIncrement: number;
+  readonly price: string;
+  readonly priceComponentType: 'https://schema.org/Subscription';
+  readonly priceCurrency: string;
+  readonly unitCode: string;
+}
 
 export interface OrderableJsonLdFacts {
   readonly name: string;
-  /** `@id` of the tenant's Organization node, which every type points at. */
   readonly organizationId: string;
   readonly type: OrderableSchemaType;
-  /** Absolute canonical URL of the product's own page. */
   readonly url: string;
-  /**
-   * Course only: whether the course is taken online or on site, stated on its
-   * `CourseInstance`.
-   */
   readonly courseMode?: 'Online' | 'Onsite' | null;
-  /** ISO 4217 code of `price`. */
+  readonly courseWorkload?: string | null;
   readonly currency?: string | null;
   readonly endDate?: string | null;
-  /**
-   * Event only: the event is over — {@link hasOrderableEventEnded}, the one
-   * rule for it. The backend can keep an ended event on sale (it sells the
-   * recording), but the seat an Event offer describes is gone.
-   */
   readonly ended?: boolean | null;
   readonly image?: string | null;
-  /** BCP 47 language of the product's content (Course and Event only). */
   readonly inLanguage?: string | null;
-  /**
-   * Who teaches it: a Course's instructors (on its `CourseInstance`), an
-   * Event's performers.
-   */
   readonly instructors?: readonly {
     readonly name: string;
     readonly image?: string | null;
   }[] | null;
-  /** Event only: where it happens, as the event's location columns read. */
+  readonly listedOffers?: readonly OrderableListedOfferFacts[] | null;
   readonly location?: EventLocationParts | null;
-  /** The price a buyer pays now, as a decimal string. */
+  readonly parts?: readonly {
+    readonly name: string;
+    readonly url?: string | null;
+  }[] | null;
   readonly price?: string | null;
-  /**
-   * `Orderable.publicSaleState` — whether the product is on sale to the
-   * public, independent of who is asking. Absent or unrecognised means
-   * unknown, and an unknown sale is not stated.
-   */
+  readonly priceValidUntil?: string | null;
+  readonly productVariants?: readonly OrderableProductVariantFacts[] | null;
   readonly saleState?: OrderablePublicSaleState | null;
+  readonly shortDescription?: string | null;
   readonly startDate?: string | null;
-  /** Plain-text summary. */
   readonly summary?: string | null;
-  /** Course only: how long it takes, as an ISO 8601 duration (`PT90M`). */
   readonly timeRequired?: string | null;
 }
 
-/** The schema.org `Offer` this builder states. */
+export interface OrderableListedOfferFacts {
+  readonly billing?: {
+    readonly interval: string;
+    readonly intervalCount: number;
+  } | null;
+  readonly currency?: string | null;
+  readonly name?: string | null;
+  readonly price?: string | null;
+  readonly priceValidUntil?: string | null;
+  readonly saleState?: OrderablePublicSaleState | null;
+}
+
 export interface OrderableOffer {
   readonly '@type': 'Offer';
   readonly availability: string;
   readonly price: string;
   readonly priceCurrency: string;
+  readonly name?: string;
+  readonly priceSpecification?: OrderableBillingPriceSpecification;
+  readonly priceValidUntil?: string;
   readonly url?: string;
 }
 
-export type OrderableSchemaType = 'Course' | 'Event' | 'Product';
+export interface OrderableProductVariantFacts {
+  readonly slug: string;
+  readonly currency?: string | null;
+  readonly ended?: boolean | null;
+  readonly price?: string | null;
+  readonly priceValidUntil?: string | null;
+  readonly saleState?: OrderablePublicSaleState | null;
+}
+
+export type OrderableSchemaType = 'Course' | 'Event' | 'Product' | 'Service';
 
 type KnownSaleState = Exclude<OrderablePublicSaleState, '%future added value'>;
 
@@ -105,14 +101,6 @@ const IN_STOCK = 'https://schema.org/InStock';
 const OUT_OF_STOCK = 'https://schema.org/OutOfStock';
 const SOLD_OUT = 'https://schema.org/SoldOut';
 
-/**
- * A Product's (and a Course's) availability per public sale state, or `null`
- * for a state that is no public offer at all (unpublished or unpriced, or
- * members only). Google's Product snippet accepts both `SoldOut` and
- * `OutOfStock`: sold out says the stock is gone, out of stock that the sale
- * is paused and may come back. Google sets no availability rule for a Course
- * offer, so it follows Product.
- */
 const PRODUCT_AVAILABILITY: Readonly<Record<KnownSaleState, string | null>> = {
   MEMBERS_ONLY: null,
   NOT_ON_SALE: null,
@@ -121,18 +109,7 @@ const PRODUCT_AVAILABILITY: Readonly<Record<KnownSaleState, string | null>> = {
   SOLD_OUT: SOLD_OUT,
 };
 
-/**
- * The Offer availability per schema type and public sale state, or `null` for
- * a state that states no Offer. Total over the enum, so a value the backend
- * adds fails the build here instead of falling through to a guess.
- *
- * Google Search Central (Event and Product snippet structured-data docs, "Last
- * updated 2026-09-08", read 2026-10-16): an Event offer's availability is one
- * of `InStock`, `SoldOut` or `PreOrder`. For a ticket not yet on sale to the
- * general public, Google lets you omit `availability` and give `validFrom`
- * instead; a paused sale has no date it resumes on, so there is no `validFrom`
- * to give, and the whole Event Offer is dropped rather than stated without one.
- */
+// An Event offer's availability is InStock, SoldOut or PreOrder, omitted before sale: https://developers.google.com/search/docs/appearance/structured-data/event
 const AVAILABILITY: Readonly<
   Record<OrderableSchemaType, Readonly<Record<KnownSaleState, string | null>>>
 > = {
@@ -145,9 +122,9 @@ const AVAILABILITY: Readonly<
     SOLD_OUT: SOLD_OUT,
   },
   Product: PRODUCT_AVAILABILITY,
+  Service: PRODUCT_AVAILABILITY,
 };
 
-/** The availability for a sale state, or `null` when no Offer may be stated. */
 function offerAvailability(
   type: OrderableSchemaType,
   saleState: OrderablePublicSaleState | null | undefined
@@ -159,16 +136,6 @@ function offerAvailability(
   return byState[saleState as KnownSaleState];
 }
 
-/**
- * Whether an event is over, for every page that states one: the backend's
- * `LiveEvent.hasEnded` when the page selected it, OR its own dates —
- * `endDate ?? startDate` before `now`, the rule the pages show an event by.
- * Fail closed: the backend never counts an event with no end date as ended,
- * but a seat at an event whose start has passed is not one to offer.
- *
- * The builder reads no clock itself: `ended` is a fact, and
- * `orderableNodeFacts` computes it here for both kinds of page.
- */
 export function hasOrderableEventEnded(
   event: {
     readonly endDate?: string | null;
@@ -180,7 +147,6 @@ export function hasOrderableEventEnded(
   if (event.hasEnded) return true;
 
   const endDate = nonEmpty(event.endDate) ?? null;
-  // `hasEnded` measures `endDate ?? startDate`; either is enough to measure.
   const measuredFrom = nonEmpty(event.startDate) ?? endDate;
 
   return !!measuredFrom && hasEnded(measuredFrom, endDate, now);
@@ -201,18 +167,23 @@ function nonEmpty(value: string | null | undefined): string | undefined {
   return trimmed || undefined;
 }
 
-/**
- * The schema.org `Offer` for a price and a public sale state, or `undefined`
- * when there is no offer to state: no price, no currency, or a sale state
- * that states no Offer for `type` (see {@link AVAILABILITY}). An unknown state
- * (`null`) is not a public sale either, so every Offer this returns carries
- * the availability its state implies — none is assumed.
- */
+const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+const ISO_DURATION =
+  /^P(?=\d|T\d)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/;
+
+function matching(value: string | null | undefined, pattern: RegExp): string | undefined {
+  const trimmed = nonEmpty(value);
+
+  return trimmed && pattern.test(trimmed) ? trimmed : undefined;
+}
+
 export function buildOrderableOffer(input: {
   saleState: OrderablePublicSaleState | null;
   type: OrderableSchemaType;
   currency?: string | null;
   price?: string | null;
+  priceValidUntil?: string | null;
   url?: string | null;
 }): OrderableOffer | undefined {
   const price = nonEmpty(input.price);
@@ -222,26 +193,143 @@ export function buildOrderableOffer(input: {
   if (!price || !priceCurrency || !availability) return undefined;
 
   const url = safeUrl(input.url);
+  const priceValidUntil = input.type === 'Event'
+    ? undefined
+    : matching(input.priceValidUntil, CALENDAR_DATE);
 
   return {
     '@type': 'Offer',
     availability,
     price,
     priceCurrency,
+    ...(priceValidUntil ? { priceValidUntil } : {}),
     ...(url ? { url } : {}),
   };
+}
+
+function productVariantUrl(
+  url: string | undefined,
+  slug: string
+): string | undefined {
+  const variantSlug = nonEmpty(slug);
+
+  if (!url || !variantSlug) return url;
+
+  try {
+    const variantUrl = new URL(url);
+
+    variantUrl.searchParams.set(PRODUCT_VARIANT_PARAM, variantSlug);
+
+    return variantUrl.toString();
+  } catch {
+    return url;
+  }
+}
+
+export function buildOrderableAggregateOffer(input: {
+  type: OrderableSchemaType;
+  variants: readonly OrderableProductVariantFacts[] | null | undefined;
+  url?: string | null;
+}): OrderableAggregateOffer | undefined {
+  const pageUrl = safeUrl(input.url);
+  const stated = (input.variants ?? []).flatMap((variant) => {
+    if (variant.ended) return [];
+
+    const offer = buildOrderableOffer({
+      currency: variant.currency,
+      price: variant.price,
+      priceValidUntil: variant.priceValidUntil,
+      saleState: variant.saleState ?? null,
+      type: input.type,
+      url: productVariantUrl(pageUrl, variant.slug),
+    });
+
+    return offer ? [offer] : [];
+  });
+
+  return aggregateOf(stated);
+}
+
+function aggregateOf(
+  stated: readonly OrderableOffer[]
+): OrderableAggregateOffer | undefined {
+  const range = sameCurrencyPriceRange(stated, (offer) => ({
+    amount: offer.price,
+    currency: offer.priceCurrency,
+  }));
+
+  if (!range) return undefined;
+
+  return {
+    '@type': 'AggregateOffer',
+    highPrice: range.high.price,
+    lowPrice: range.low.price,
+    offerCount: range.items.length,
+    offers: range.items,
+    priceCurrency: range.low.priceCurrency,
+  };
+}
+
+const BILLING_UNIT_CODE: Readonly<Record<string, string>> = {
+  DAILY: 'DAY',
+  MONTHLY: 'MON',
+  WEEKLY: 'WEE',
+  YEARLY: 'ANN',
+};
+
+export function buildOrderableListedOffers(input: {
+  offers: readonly OrderableListedOfferFacts[] | null | undefined;
+  type: OrderableSchemaType;
+  url?: string | null;
+}): OrderableOffer[] {
+  return (input.offers ?? []).flatMap((listed) => {
+    const offer = buildOrderableOffer({
+      currency: listed.currency,
+      price: listed.price,
+      priceValidUntil: listed.priceValidUntil,
+      saleState: listed.saleState ?? null,
+      type: input.type,
+      url: input.url,
+    });
+
+    if (!offer) return [];
+
+    const name = nonEmpty(listed.name);
+    const named = name ? { ...offer, name } : offer;
+
+    if (!listed.billing) return [named];
+
+    const { interval, intervalCount } = listed.billing;
+    const unitCode = Object.hasOwn(BILLING_UNIT_CODE, interval)
+      ? BILLING_UNIT_CODE[interval]
+      : undefined;
+
+    if (!unitCode || !Number.isInteger(intervalCount) || intervalCount < 1) return [];
+
+    return [
+      {
+        ...named,
+        priceSpecification: {
+          '@type': 'UnitPriceSpecification',
+          billingIncrement: intervalCount,
+          price: offer.price,
+          priceComponentType: 'https://schema.org/Subscription',
+          priceCurrency: offer.priceCurrency,
+          unitCode,
+        },
+      },
+    ];
+  });
 }
 
 export function isFree(price: string): boolean {
   return Number(price) === 0;
 }
 
-/** Free or paid, as a Course offer's `category` reads it. */
 function priceCategory(price: string): string {
   return isFree(price) ? 'Free' : 'Paid';
 }
 
-/** The facts' people as schema.org `Person` nodes, nameless ones dropped. */
 function persons(
   people: OrderableJsonLdFacts['instructors']
 ): Record<string, unknown>[] {
@@ -262,11 +350,24 @@ function persons(
   });
 }
 
-/**
- * Build the JSON-LD node for one orderable, or `undefined` when there is
- * nothing honest to say: no name, a Product with no Offer to state, or an
- * Event with no start date or no location.
- */
+function bundleParts(parts: OrderableJsonLdFacts['parts']): Record<string, unknown>[] {
+  return (parts ?? []).flatMap((part) => {
+    const partName = nonEmpty(part.name);
+
+    if (!partName) return [];
+
+    const partUrl = safeUrl(part.url);
+
+    return [
+      {
+        '@type': 'CreativeWork',
+        name: partName,
+        ...(partUrl ? { url: partUrl } : {}),
+      },
+    ];
+  });
+}
+
 export function buildOrderableJsonLd(
   facts: OrderableJsonLdFacts
 ): Record<string, unknown> | undefined {
@@ -278,12 +379,32 @@ export function buildOrderableJsonLd(
   const offer = buildOrderableOffer({
     currency: facts.currency,
     price: facts.price,
+    priceValidUntil: facts.priceValidUntil,
     saleState: facts.saleState ?? null,
     type: facts.type,
     url,
   });
 
-  if (facts.type === 'Product' && !offer) return undefined;
+  const aggregateOffer = buildOrderableAggregateOffer({
+    type: facts.type,
+    url,
+    variants: facts.productVariants,
+  });
+
+  const listedOffers = buildOrderableListedOffers({
+    offers: facts.listedOffers,
+    type: facts.type,
+    url,
+  });
+
+  if (
+    facts.type === 'Product' &&
+    !offer &&
+    !aggregateOffer &&
+    listedOffers.length === 0
+  ) {
+    return undefined;
+  }
 
   const node: Record<string, unknown> = {
     '@context': 'https://schema.org',
@@ -296,7 +417,7 @@ export function buildOrderableJsonLd(
     node.url = url;
   }
 
-  const description = nonEmpty(facts.summary);
+  const description = nonEmpty(facts.summary) ?? nonEmpty(facts.shortDescription);
   const image = safeUrl(facts.image);
 
   if (description) node.description = description;
@@ -310,21 +431,31 @@ export function buildOrderableJsonLd(
       node.provider = organization;
 
       if (inLanguage) node.inLanguage = inLanguage;
-      if (offer) node.offers = { ...offer, category: priceCategory(offer.price) };
+      if (aggregateOffer) {
+        node.offers = {
+          ...aggregateOffer,
+          offers: aggregateOffer.offers.map((option) => ({
+            ...option,
+            category: priceCategory(option.price),
+          })),
+        };
+      } else if (offer) {
+        node.offers = { ...offer, category: priceCategory(offer.price) };
+      }
 
       const instructors = persons(facts.instructors);
-      const { courseMode } = facts;
+      const courseWorkload = matching(facts.courseWorkload, ISO_DURATION);
+      const termStart = nonEmpty(facts.startDate);
+      const termEnd = termStart ? nonEmpty(facts.endDate) : undefined;
 
-      // `instructor` (and `courseMode`) belong to a CourseInstance in
-      // schema.org, not to the Course itself; the term the page sells is that
-      // instance.
-      if (instructors.length > 0 || courseMode) {
-        node.hasCourseInstance = {
-          '@type': 'CourseInstance',
-          ...(courseMode ? { courseMode } : {}),
-          ...(instructors.length > 0 ? { instructor: instructors } : {}),
-        };
-      }
+      node.hasCourseInstance = {
+        '@type': 'CourseInstance',
+        courseMode: facts.courseMode ?? 'Online',
+        ...(courseWorkload ? { courseWorkload } : {}),
+        ...(termEnd ? { endDate: termEnd } : {}),
+        ...(instructors.length > 0 ? { instructor: instructors } : {}),
+        ...(termStart ? { startDate: termStart } : {}),
+      };
 
       const timeRequired = nonEmpty(facts.timeRequired);
 
@@ -337,15 +468,10 @@ export function buildOrderableJsonLd(
       const attendanceMode = facts.location
         ? ATTENDANCE_MODE[facts.location.locationType]
         : undefined;
-      // A location kind this builder does not know states no location rather
-      // than a guessed one.
       const location =
         facts.location && attendanceMode
           ? eventLocationJsonLd(facts.location, url)
           : null;
-      // Google types a Place's `address` as a PostalAddress. A venue name
-      // alone reads as a text address (community events keep it), which is
-      // not one, so here it locates nothing.
       const placeable =
         !!location &&
         (location['@type'] !== 'Place' ||
@@ -364,27 +490,47 @@ export function buildOrderableJsonLd(
       if (endDate) node.endDate = endDate;
 
       node.eventAttendanceMode = attendanceMode;
-      // Google recommends it. A live event carries no cancelled or moved
-      // state in these facts, so the one status there is to state is this.
       node.eventStatus = 'https://schema.org/EventScheduled';
       node.location = location;
 
-      const seat = facts.ended ? undefined : offer;
+      const seat = facts.ended ? undefined : (aggregateOffer ?? offer);
 
       if (seat) node.offers = seat;
 
       const performers = persons(facts.instructors);
 
       if (performers.length > 0) node.performer = performers;
-      // Only a stated free Offer makes the event free to attend: a
-      // members-only, unknown or ended sale states no Offer, and so no claim.
-      if (seat && isFree(seat.price)) node.isAccessibleForFree = true;
+      if (seat && isFree('highPrice' in seat ? seat.highPrice : seat.price)) {
+        node.isAccessibleForFree = true;
+      }
 
       break;
     }
     case 'Product': {
       node.brand = organization;
-      node.offers = offer;
+
+      if (listedOffers.length > 0) {
+        node.offers = listedOffers.length === 1 ? listedOffers[0] : listedOffers;
+      } else {
+        node.offers = aggregateOffer ?? offer;
+      }
+
+      const parts = bundleParts(facts.parts);
+
+      if (parts.length > 0) {
+        node['@type'] = ['Product', 'ProductCollection'];
+        node.hasPart = parts;
+      }
+
+      break;
+    }
+    case 'Service': {
+      node.provider = organization;
+
+      const offers =
+        listedOffers.length > 1 ? aggregateOf(listedOffers) : listedOffers[0];
+
+      if (offers) node.offers = offers;
 
       break;
     }

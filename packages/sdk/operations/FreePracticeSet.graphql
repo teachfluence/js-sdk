@@ -1,0 +1,40 @@
+query SdkFreePracticeSet($organizationSlug: String!, $courseSlug: String!) {
+  publicFreePracticeSet(
+    organizationSlug: $organizationSlug
+    courseSlug: $courseSlug
+  ) {
+    id
+    courseId
+    courseSlug
+    courseTitle
+    total
+    questions {
+      id
+      position
+      question
+      questionRich {
+        html
+        text
+      }
+      passage
+      passageRich {
+        html
+        text
+      }
+      options {
+        id
+        content
+        contentRich {
+          html
+          text
+        }
+        isCorrect
+        explanation
+        explanationRich {
+          html
+          text
+        }
+      }
+    }
+  }
+}

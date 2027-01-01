@@ -13,9 +13,8 @@
  *     "seat unavailable"). Expected, and belongs in the UI, not in a log.
  *
  * That last distinction is the one worth being strict about. The platform
- * returns business failures as `userErrors` inside a 200 response, so an SDK
- * that threw on them would turn every "your coupon expired" into an exception,
- * and one that ignored them would silently drop the reason a purchase failed.
+ * returns business failures as `userErrors` inside a 200 response; they are
+ * thrown as their own typed error so a caller can show the reason in the UI.
  */
 
 /** One entry from a mutation's `userErrors`. */
@@ -29,6 +28,14 @@ export interface UserError {
    */
   field: readonly string[];
   message: string;
+  /**
+   * Machine-readable detail, when the operation selects it. File uploads put
+   * the refusal reason here (`params.reason`, e.g. `FILE_TOO_LARGE`) with the
+   * limit that was hit.
+   */
+  params?: Record<string, unknown> | null;
+  /** Seconds to wait before retrying, on a `RATE_LIMITED` refusal. */
+  retryAfterSeconds?: number | null;
 }
 
 export class TeachfluenceOperationError extends Error {

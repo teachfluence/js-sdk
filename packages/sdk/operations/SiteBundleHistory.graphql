@@ -1,0 +1,55 @@
+query SdkSiteBundleHistory($slug: String!, $first: Int!, $after: String) {
+  organization(slug: $slug) {
+    id
+    siteBundles(first: $first, after: $after) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        node {
+          id
+          version
+          status
+          checkStatus
+          isTaslak
+          sourceKind
+          sourceLabel
+          fileCount
+          createdAt
+          finalizedAt
+          lastActivatedAt
+          filesPurgedAt
+          servedClaims {
+            pathPattern
+            scope
+          }
+          actor {
+            __typename
+            ... on DeployActorUser {
+              kind
+              name
+              isFormerMember
+            }
+            ... on DeployActorApiKey {
+              kind
+              name
+            }
+            ... on DeployActorMcpClient {
+              kind
+              clientName
+              clientId
+            }
+            ... on DeployActorGitHub {
+              kind
+              commitSha
+              commitMessage
+              authorName
+            }
+          }
+        }
+      }
+    }
+  }
+}

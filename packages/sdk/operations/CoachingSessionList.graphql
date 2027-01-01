@@ -1,0 +1,43 @@
+query SdkCoachingSessionList(
+  $organizationSlug: String!
+  $currency: Currency
+  $first: Int! = 50
+  $after: String
+) {
+  organization(slug: $organizationSlug) {
+    id
+    coachingSessions(first: $first, after: $after, statuses: [PUBLISHED]) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        node {
+          id
+          slug
+          title
+          image
+          instructors {
+            isActive
+            organizationMember {
+              slug
+            }
+          }
+          plans {
+            id
+            isPublic
+            sessionCount
+            sessionDurationMinutes
+            publicSaleState
+            salesPaused
+            subscriptionOnly
+            sellingPrice(currency: $currency) {
+              amount
+              currency
+            }
+          }
+        }
+      }
+    }
+  }
+}

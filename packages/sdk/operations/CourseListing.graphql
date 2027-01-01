@@ -1,0 +1,54 @@
+query SdkCourseListing(
+  $organizationSlug: String!
+  $currency: Currency
+  $after: String
+) {
+  organization(slug: $organizationSlug) {
+    id
+    courses(first: 25, after: $after, statuses: [PUBLISHED]) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        node {
+          id
+          slug
+          title
+          unlisted
+          image
+          tags {
+            slug
+          }
+          customFieldValues {
+            value
+            fieldDefinition {
+              title
+              validationSchema
+            }
+          }
+          currentAcademicTerm {
+            id
+            publicSaleState
+            salesPaused
+            sellingPrice(currency: $currency) {
+              amount
+              currency
+            }
+            academicTerm {
+              startDate
+            }
+            instructors {
+              hidden
+              organizationMember {
+                slug
+                givenName
+                lastName
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

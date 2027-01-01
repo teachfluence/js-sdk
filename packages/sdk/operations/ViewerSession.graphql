@@ -1,17 +1,8 @@
 query SdkViewerSession {
-  viewer {
-    __typename
-    ... on User {
-      id
-      email
-      givenName
-      lastName
-    }
-    ... on OrganizationStudent {
-      id
-      email
-      givenName
-      lastName
-    }
+  viewerSession {
+    isSignedIn
+    displayName
+    avatarUrl
+    studentIdHash
   }
 }

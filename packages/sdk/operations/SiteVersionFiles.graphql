@@ -1,0 +1,26 @@
+query SdkSiteVersionFiles($slug: String!, $id: ID!, $first: Int!, $after: String) {
+  organization(slug: $slug) {
+    id
+    siteBundle(id: $id) {
+      id
+      version
+      files(first: $first, after: $after) {
+        state
+        totalCount
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        edges {
+          node {
+            path
+            size
+            sha256
+            isAvailable
+            downloadUrl
+          }
+        }
+      }
+    }
+  }
+}

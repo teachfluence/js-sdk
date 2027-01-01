@@ -1,0 +1,76 @@
+query SdkCatalogCourseTerms(
+  $organizationSlug: String!
+  $first: Int! = 20
+  $after: String
+  $query: String
+  $tagIds: [ID!]
+  $excludeTagIds: [ID!]
+  $types: [CourseAcademicTermListingType!] = [COURSE, LIVE_EVENT]
+  $currency: Currency
+) {
+  organization(slug: $organizationSlug) {
+    id
+    courseAcademicTerms(
+      first: $first
+      after: $after
+      query: $query
+      tagIds: $tagIds
+      excludeTagIds: $excludeTagIds
+      types: $types
+    ) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        cursor
+        node {
+          id
+          slug
+          title
+          shortDescription
+          image
+          startDate
+          publicSaleState
+          salesPaused
+          sellingPrice(currency: $currency) {
+            amount
+            currency
+          }
+          discountedPrice(currency: $currency) {
+            amount
+            currency
+          }
+          originalPrice(currency: $currency) {
+            amount
+            currency
+          }
+          course {
+            id
+            slug
+            title
+            image
+            tags {
+              id
+              name
+              slug
+              color
+              icon
+            }
+          }
+          liveEvent {
+            id
+            slug
+            startDate
+            endDate
+            hasEnded
+            locationType
+            venueName
+            city
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,91 @@
+query SdkCatalogCourse(
+  $organizationSlug: String!
+  $slug: String!
+  $currency: Currency
+) {
+  course(organizationSlug: $organizationSlug, slug: $slug) {
+    id
+    slug
+    title
+    shortDescription
+    image
+    promotionalVideo
+    tags {
+      id
+      name
+      slug
+      color
+      icon
+    }
+    customFieldValues {
+      value
+      fieldDefinition {
+        id
+        title
+      }
+    }
+    reviewSummary {
+      average
+      count
+    }
+    currentAcademicTerm {
+      id
+      slug
+      title
+      shortDescription
+      image
+      promotionalVideo
+      orderPageDescription
+      startDate
+      accessType
+      accessDurationDays
+      accessExpiresAt
+      publicSaleState
+      salesPaused
+      remainingCapacity
+      sellingPrice(currency: $currency) {
+        amount
+        currency
+      }
+      discountedPrice(currency: $currency) {
+        amount
+        currency
+      }
+      originalPrice(currency: $currency) {
+        amount
+        currency
+      }
+      stats {
+        sectionCount
+        totalItemCount
+        totalVideoDurationMs
+        hasCertificate
+        lastUpdatedAt
+      }
+      sections(showHidden: false) {
+        id
+        title
+        items {
+          __typename
+          id
+          title
+          freeAccess
+        }
+      }
+      instructors {
+        id
+        hidden
+        role
+        organizationMember {
+          slug
+          givenName
+          lastName
+          title
+          bio
+          image(size: 256)
+          publicPagePath
+        }
+      }
+    }
+  }
+}

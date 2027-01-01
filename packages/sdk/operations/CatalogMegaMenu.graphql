@@ -1,0 +1,109 @@
+query SdkCatalogMegaMenu(
+  $organizationSlug: String!
+  $first: Int! = 20
+  $tagIds: [ID!]
+  $excludeTagIds: [ID!]
+) {
+  organization(slug: $organizationSlug) {
+    id
+    tagGroups(first: 20) {
+      edges {
+        node {
+          id
+          name
+          slug
+          color
+          tags {
+            id
+            tag {
+              id
+              name
+              slug
+              color
+              icon
+            }
+          }
+        }
+      }
+    }
+    courses(
+      first: $first
+      tagIds: $tagIds
+      excludeTagIds: $excludeTagIds
+      statuses: [PUBLISHED]
+      sortBy: { field: OBJECT_INDEX, direction: ASC }
+    ) {
+      totalCount
+      edges {
+        node {
+          id
+          slug
+          title
+          image
+          tags {
+            id
+          }
+        }
+      }
+    }
+    bundles(
+      first: $first
+      tagIds: $tagIds
+      excludeTagIds: $excludeTagIds
+      enabled: true
+      sortBy: { field: OBJECT_INDEX, direction: ASC }
+    ) {
+      totalCount
+      edges {
+        node {
+          id
+          slug
+          title
+          image
+          tags {
+            id
+          }
+        }
+      }
+    }
+    digitalProducts(
+      first: $first
+      tagIds: $tagIds
+      excludeTagIds: $excludeTagIds
+      statuses: [PUBLISHED]
+    ) {
+      totalCount
+      edges {
+        node {
+          id
+          slug
+          title
+          image
+          tags {
+            id
+          }
+        }
+      }
+    }
+    coachingSessions(
+      first: $first
+      tagIds: $tagIds
+      excludeTagIds: $excludeTagIds
+      statuses: [PUBLISHED]
+      sortBy: { field: OBJECT_INDEX, direction: ASC }
+    ) {
+      totalCount
+      edges {
+        node {
+          id
+          slug
+          title
+          image
+          tags {
+            id
+          }
+        }
+      }
+    }
+  }
+}

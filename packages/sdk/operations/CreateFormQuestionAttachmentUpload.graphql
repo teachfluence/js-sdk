@@ -1,0 +1,17 @@
+mutation SdkCreateFormQuestionAttachmentUpload(
+  $input: CreateFormQuestionAttachmentUploadInput!
+) {
+  createFormQuestionAttachmentUpload(input: $input) {
+    uploadId
+    apiUrl
+    formFields
+    maxBytes
+    userErrors {
+      code
+      field
+      message
+      params
+      retryAfterSeconds
+    }
+  }
+}

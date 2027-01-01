@@ -1,0 +1,21 @@
+query SdkSiteBundleDiff($slug: String!, $fromBundleId: ID!, $toBundleId: ID!) {
+  organization(slug: $slug) {
+    id
+    siteBundleDiff(fromBundleId: $fromBundleId, toBundleId: $toBundleId) {
+      state
+      summary
+      incompleteVersions
+      addedCount
+      changedCount
+      removedCount
+      files {
+        path
+        change
+        category
+        route
+        sizeBefore
+        sizeAfter
+      }
+    }
+  }
+}

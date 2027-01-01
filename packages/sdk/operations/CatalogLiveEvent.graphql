@@ -1,0 +1,72 @@
+query SdkCatalogLiveEvent(
+  $organizationSlug: String!
+  $slug: String!
+  $currency: Currency
+) {
+  liveEvent(organizationSlug: $organizationSlug, slug: $slug) {
+    id
+    slug
+    title
+    shortDescription
+    orderPageDescription
+    image
+    promotionalVideo
+    startDate
+    endDate
+    hasEnded
+    locationType
+    platform
+    venueName
+    addressLine
+    city
+    maxCapacity
+    remainingCapacity
+    tags {
+      id
+      name
+      slug
+      color
+      icon
+    }
+    customFieldValues {
+      value
+      fieldDefinition {
+        id
+        title
+      }
+    }
+    publicSaleState
+    salesPaused
+    sellingPrice(currency: $currency) {
+      amount
+      currency
+    }
+    discountedPrice(currency: $currency) {
+      amount
+      currency
+    }
+    originalPrice(currency: $currency) {
+      amount
+      currency
+    }
+    course {
+      id
+      currentAcademicTerm {
+        id
+        instructors {
+          id
+          hidden
+          role
+          organizationMember {
+            slug
+            givenName
+            lastName
+            title
+            image(size: 256)
+            publicPagePath
+          }
+        }
+      }
+    }
+  }
+}

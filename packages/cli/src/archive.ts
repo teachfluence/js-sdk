@@ -2,8 +2,7 @@ import JSZip from 'jszip';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
-import type { DiscoveredFile, UploadTarget } from './deploy.js';
-
+import { type DiscoveredFile, type UploadTarget, postSignedForm } from './deploy.js';
 import { UsageError } from './errors.js';
 
 export interface ArchiveManifestEntry {
@@ -23,6 +22,9 @@ const DEFAULT_SITE_JSON = Buffer.from(
   `${JSON.stringify({ mount: { assetPrefix: '', scope: 'SITE' } })}\n`,
   'utf8',
 );
+
+export const DEFAULT_SITE_JSON_SHA256 = sha256(DEFAULT_SITE_JSON);
+
 const ZIP_EPOCH = new Date('1980-01-01T00:00:00.000Z');
 
 function sha256(bytes: Buffer): string {
@@ -52,7 +54,6 @@ function assertWholeSiteDeclaration(bytes: Buffer): void {
   }
 }
 
-/** Build the exact ZIP and manifest the server verifies before importing. */
 export async function createSiteArchive(files: DiscoveredFile[]): Promise<SiteArchive> {
   const zip = new JSZip();
   const manifest: ArchiveManifestEntry[] = [];
@@ -82,9 +83,6 @@ export async function createSiteArchive(files: DiscoveredFile[]): Promise<SiteAr
     });
   }
 
-  // A fresh public path is the deploy readiness proof. Probing an existing
-  // page can return 200 from the previous version while the new bytes still
-  // propagate, so every CLI ZIP carries one unique, harmless text asset.
   const authoredPaths = new Set(files.map((file) => file.relativePath));
   let probePath: string;
 
@@ -107,22 +105,15 @@ export async function createSiteArchive(files: DiscoveredFile[]): Promise<SiteAr
   return { bytes, manifest, probePath, sha256: sha256(bytes) };
 }
 
-/** S3 presigned POST fields precede the file part. */
 export async function uploadArchive(
   target: UploadTarget,
   bytes: Buffer,
   fetchImpl: typeof fetch = fetch,
 ): Promise<void> {
-  const form = new FormData();
-
-  for (const [name, value] of Object.entries(target.formFields)) {
-    form.append(name, value);
-  }
-
-  form.append('file', new Blob([new Uint8Array(bytes)], { type: 'application/zip' }), 'site.zip');
-  const response = await fetchImpl(target.apiUrl, { body: form, method: 'POST' });
-
-  if (!response.ok) {
-    throw new Error(`Archive upload failed: HTTP ${response.status}.`);
-  }
+  await postSignedForm(
+    target,
+    { bytes, contentType: 'application/zip', name: 'site.zip' },
+    (status) => `Archive upload failed: HTTP ${status}.`,
+    fetchImpl,
+  );
 }

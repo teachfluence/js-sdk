@@ -19,8 +19,12 @@ import {
   type RouteClaim,
 } from './rescope.js';
 import { PublishedButUnverifiedError, UsageError } from './errors.js';
+import { mapWithConcurrency } from './concurrency.js';
 import { contentTypeFor, discoverFiles, uploadFile } from './deploy.js';
 import { publishDemoSite } from './publish.js';
+import { runSiteCommand } from './site.js';
+import { archiveSource, storeSource } from './source-archive.js';
+import { declareSource } from './source.js';
 
 /**
  * `teachfluence deploy ./dist --org my-org` (PI-1511 Phase 5).
@@ -35,28 +39,18 @@ import { publishDemoSite } from './publish.js';
  *  opening a thousand sockets against object storage. */
 const UPLOAD_CONCURRENCY = 8;
 
-/** Run `worker` over `items`, at most `limit` at a time. */
-async function mapWithConcurrency<T>(
-  items: T[],
-  limit: number,
-  worker: (item: T) => Promise<void>,
-): Promise<void> {
-  let cursor = 0;
-
-  async function run(): Promise<void> {
-    while (cursor < items.length) {
-      const index = cursor;
-      cursor += 1;
-      await worker(items[index]);
-    }
-  }
-
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, () => run()),
-  );
-}
+const isSiteCommand = process.argv[2] === 'site';
 
 async function main(): Promise<void> {
+  if (isSiteCommand) {
+    await runSiteCommand(process.argv.slice(3), {
+      env: process.env,
+      print: (line) => console.log(line),
+    });
+
+    return;
+  }
+
   const args = parseArgs(process.argv.slice(2));
   if (args.publish) {
     await publishDemoSite(args);
@@ -126,6 +120,19 @@ async function main(): Promise<void> {
 
   const organizationId = organization.id;
 
+  const source = await declareSource({
+    allowDirty: args.allowDirty,
+    directory: args.directory,
+    env: process.env,
+    organizationSlug: args.organizationSlug,
+    secretKey,
+    warn: (line) => console.warn(`\nWarning: ${line}`),
+  });
+
+  const sourceArchive = args.storeSource
+    ? await archiveSource(args.directory, (line) => console.log(line))
+    : null;
+
   const { createSiteBundle } = await graphql<{
     createSiteBundle: { siteBundle: { id: string; version: number } };
   }>(
@@ -134,6 +141,7 @@ async function main(): Promise<void> {
       input: {
         organizationId,
         sourceLabel: args.sourceLabel ?? null,
+        ...(source ?? {}),
       },
     },
     secretKey,
@@ -182,6 +190,16 @@ async function main(): Promise<void> {
     secretKey,
   );
 
+  if (sourceArchive) {
+    await storeSource({
+      archive: sourceArchive,
+      bundleId: bundle.id,
+      organizationId,
+      print: (line) => console.log(line),
+      secretKey,
+    });
+  }
+
   if (!args.route) {
     console.log(
       `Deployed v${bundle.version}. No traffic is served yet — re-run with ` +
@@ -195,11 +213,6 @@ async function main(): Promise<void> {
   // claim outlives any single deploy: the server re-points the SAME claim when
   // one already owns this path, which is what makes redeploying to a route work
   // at all and keeps activation atomic from a visitor's point of view.
-  //
-  // That re-pointing lives in `createEntry` on the server, not here — an
-  // earlier version of this comment described it as though it were already
-  // true while the server still did an unconditional insert, so the second
-  // deploy to any route failed after every file had uploaded.
   const { createOrgRouteManifestEntry } = await graphql<{
     createOrgRouteManifestEntry: {
       orgRouteManifestEntry: null | { eclipsedPaths: string[]; id: string };
@@ -212,6 +225,7 @@ async function main(): Promise<void> {
       input: {
         acknowledgeShadowing: args.acknowledgeShadowing,
         organizationId,
+        overwriteVersions: args.overwriteVersions,
         pathPattern: args.route,
         priority: 0,
         scope: scopeForRoute(args.route, args.wholeSite, args.section),
@@ -303,11 +317,9 @@ async function main(): Promise<void> {
     }
 
     if (existing) {
-      const scope = requestedScope;
-
       console.log(
         `Route "${args.route}" is already claimed at ${existing.scope}; ` +
-          `changing it to ${scope}.`,
+          `changing it to ${requestedScope}.`,
       );
 
       const { updateOrgRouteManifestEntry } = await graphql<{
@@ -323,7 +335,7 @@ async function main(): Promise<void> {
             acknowledgeShadowing: args.acknowledgeShadowing,
             id: existing.id,
             organizationId,
-            scope,
+            scope: requestedScope,
           },
         },
         secretKey,
@@ -388,25 +400,33 @@ async function main(): Promise<void> {
     );
   }
 
-  await graphql(
+  const { activateSiteBundle } = await graphql<{
+    activateSiteBundle: { siteBundle: { version: number } | null };
+  }>(
     SdkActivateSiteBundle.id,
     {
       input: {
         bundleId: bundle.id,
         organizationId,
+        overwriteVersions: args.overwriteVersions,
         routeManifestEntryId: entry.id,
       },
     },
     secretKey,
   );
+  const servingVersion = activateSiteBundle.siteBundle?.version ?? bundle.version;
 
-  console.log(`Deployed v${bundle.version} and serving at ${args.route}.`);
+  console.log(
+    servingVersion === bundle.version
+      ? `Deployed v${bundle.version} and serving at ${args.route}.`
+      : `Nothing to publish: the same files are already live at ${args.route} as v${servingVersion}.`,
+  );
 }
 
 main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
 
   console.error(error instanceof UsageError || error instanceof PublishedButUnverifiedError
-    ? message : `Deploy failed: ${message}`);
+    ? message : `${isSiteCommand ? 'Site command failed' : 'Deploy failed'}: ${message}`);
   process.exitCode = error instanceof PublishedButUnverifiedError ? 2 : 1;
 });

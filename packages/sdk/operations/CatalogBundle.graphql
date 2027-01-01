@@ -1,0 +1,85 @@
+query SdkCatalogBundle(
+  $organizationSlug: String!
+  $slug: String!
+  $currency: Currency
+) {
+  organization(slug: $organizationSlug) {
+    id
+    bundle(slug: $slug) {
+      id
+      slug
+      title
+      shortDescription
+      image
+      promotionalVideo
+      orderPageDescription
+      tags {
+        id
+        name
+        slug
+        color
+        icon
+      }
+      customFieldValues {
+        value
+        fieldDefinition {
+          id
+          title
+        }
+      }
+      publicSaleState
+      salesPaused
+      remainingCapacity
+      sellingPrice(currency: $currency) {
+        amount
+        currency
+      }
+      discountedPrice(currency: $currency) {
+        amount
+        currency
+      }
+      originalPrice(currency: $currency) {
+        amount
+        currency
+      }
+      orderables {
+        __typename
+        ... on CourseAcademicTerm {
+          id
+          slug
+          title
+          image
+          course {
+            id
+            slug
+            title
+          }
+        }
+        ... on LiveEvent {
+          id
+          slug
+          title
+          image
+          startDate
+        }
+        ... on DigitalProduct {
+          id
+          slug
+          title
+          image
+        }
+        ... on CoachingSessionPlan {
+          id
+          slug
+          name
+          coachingSession {
+            id
+            slug
+            title
+            image
+          }
+        }
+      }
+    }
+  }
+}

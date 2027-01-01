@@ -1,0 +1,75 @@
+query SdkCatalogInstructor(
+  $organizationSlug: String!
+  $slug: String!
+  $first: Int! = 20
+  $currency: Currency
+) {
+  organization(slug: $organizationSlug) {
+    id
+    member(slug: $slug) {
+      id
+      slug
+      givenName
+      lastName
+      title
+      bio
+      description
+      image(size: 512)
+      publicPagePath
+      tags {
+        id
+        name
+        slug
+        color
+        icon
+      }
+      courseAcademicTerms(first: $first, types: [COURSE, LIVE_EVENT]) {
+        totalCount
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        edges {
+          node {
+            id
+            slug
+            title
+            image
+            startDate
+            publicSaleState
+            salesPaused
+            sellingPrice(currency: $currency) {
+              amount
+              currency
+            }
+            course {
+              id
+              slug
+              title
+            }
+            liveEvent {
+              id
+              slug
+              startDate
+            }
+          }
+        }
+      }
+      coachingSessions(first: $first, statuses: [PUBLISHED]) {
+        totalCount
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        edges {
+          node {
+            id
+            slug
+            title
+            image
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+mutation SdkAttachSiteBundleSource($input: AttachSiteBundleSourceInput!) {
+  attachSiteBundleSource(input: $input) {
+    siteBundle {
+      id
+      source {
+        fileCount
+      }
+    }
+    userErrors {
+      code
+      field
+      message
+    }
+  }
+}

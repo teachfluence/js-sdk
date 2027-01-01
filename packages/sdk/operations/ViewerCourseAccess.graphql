@@ -1,0 +1,26 @@
+query SdkViewerCourseAccess {
+  viewer {
+    __typename
+    ... on OrganizationStudent {
+      enrollments {
+        accessSource
+        accessExpiresAt
+        courseAcademicTerm {
+          id
+          slug
+          title
+          course {
+            id
+            slug
+            title
+          }
+        }
+        progress {
+          overallProgress
+          completedItemsCount
+          totalItemsCount
+        }
+      }
+    }
+  }
+}

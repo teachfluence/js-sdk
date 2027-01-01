@@ -311,6 +311,80 @@ answer for a gathering that has finished: an event keeps `isCancelled` and its
 series says `hasEnded`. Neither carries a join link. `upcomingOccurrences`
 stops at 10 dates; `upcomingOccurrenceCount` says how many there are.
 
+## On a site bundle: viewer, cart and checkout
+
+`client.site` covers what a site bundle needs most, on `transport: 'proxy'`:
+
+```ts
+const client = new TeachfluenceClient({
+  organizationSlug: 'your-org',
+  apiKey: process.env.TEACHFLUENCE_PUBLISHABLE_KEY,
+  transport: 'proxy',
+});
+
+const viewer = await client.site.viewer();
+
+if (!viewer.isSignedIn) signInLink.href = client.site.signInUrl();
+
+const enrolled = new Set(
+  (await client.site.enrollments()).map((enrollment) => enrollment.course?.slug),
+);
+
+await client.site.cart.add(term.id);
+
+buyButton.addEventListener('click', async () => {
+  const order = await client.site.createOrder();
+
+  client.site.redirectToCheckout(order);
+});
+```
+
+- **`viewer()`** answers `{ isSignedIn: false }` for a visitor who is not signed
+  in. A signed-in one has `displayName`, `avatarUrl` and `studentIdHash`, a
+  pseudonym that stays the same on every visit. No email and no ids, ever.
+- **`enrollments()`** has one entry per course term the student is enrolled in:
+  `course`, `courseTerm`, `accessSource`, `accessExpiresAt` (`null` means no end)
+  and `progress`. It is `[]` for a visitor who is not signed in and for a team
+  member. A bundle has no entry of its own: its courses are listed one by one.
+- **`cart`** holds each item once; there is no quantity. The anonymous cart's id
+  is kept in `localStorage` under the same key the platform's own pages use, so
+  the cart filled on your pages is the one on the platform's cart page and at
+  checkout, and it joins the visitor's account when they sign in. On a page with
+  strict isolation there is no storage, and the cart lasts as long as the page.
+  Every call answers the whole cart (`null` when there is none).
+- **`createOrder()`** places an order for the cart, or for one item with
+  `createOrder({ orderableId })`, and returns it with `checkoutUrl`: the
+  organization's checkout page, `/siparis/<order slug>` on the page's own host,
+  where the visitor's session and cart are. With `checkoutBaseUrl` set, that
+  origin is used instead; on a server without it, `https://teachfluence.com`.
+- **`redirectToCheckout(order)`** opens that page in the whole window. Call it
+  in the click handler that placed the order. A page with strict isolation may
+  move the top window only right after a click, and that window lasts a few
+  seconds; if placing the order takes longer, show a link to `checkoutUrl`.
+- **`signInUrl(returnTo?)`** is the sign-in page with a way back: the current
+  page by default, or the path you pass. Only a path on this site is kept, and
+  never a sign-in page, so a visitor cannot be bounced in a loop.
+
+With React, the same from hooks. Use one client per page, so every `useCart`
+shares one cart:
+
+```tsx
+import { useCart, useEnrollments, useViewer } from '@teachfluence/sdk/react';
+
+function CartButton() {
+  const { add, cart, isLoading } = useCart(client);
+
+  return (
+    <button disabled={isLoading} onClick={() => add(term.id)}>
+      Sepet ({cart?.orderables.length ?? 0})
+    </button>
+  );
+}
+```
+
+`useViewer(client)` and `useEnrollments(client)` answer `{ viewer }` and
+`{ enrollments }`, each with `isLoading` and `error`.
+
 ## Cart
 
 The cart works for a signed-out visitor. Keep the `cartId` you get back —
@@ -361,53 +435,36 @@ await client.checkout.completeFreeOrder({ orderId: order.id });
 
 ## Sessions
 
-Authentication is a bearer token, not a cookie. Your site is a different origin
-from ours, so our session cookie is not sent to you — and widening it so that it
-would is exactly the thing we will not do.
+Visitors sign in on your organization's own sign-in page, `/giris`, not through
+the SDK. A publishable key cannot run the sign-in operations — `sendLoginOtp`,
+`loginWithOtp`, `loginWithPassword`, `requestPasswordReset` and
+`resetPassword` are refused for it — so a session token is never handed to page
+script. Send the visitor there and back:
+
+```ts
+const signIn = `/giris?next=${encodeURIComponent(location.pathname)}`;
+```
+
+On a site bundle we serve, use `transport: 'proxy'`. The visitor signed in at
+`/giris` on that very host, the session cookie is host-only, and the browser
+carries it for you:
 
 ```ts
 const client = new TeachfluenceClient({
   organizationSlug: 'your-org',
-  getAccessToken: () => localStorage.getItem('tf_token'),
+  apiKey: process.env.TEACHFLUENCE_PUBLISHABLE_KEY,
+  transport: 'proxy',
 });
 
-const { viewer } = await client.session.viewer();
+const { viewerSession } = await client.session.viewer();
 
-if (viewer?.__typename === 'User') console.log(viewer.email);
+if (viewerSession.isSignedIn) console.log(viewerSession.displayName);
 ```
 
-### Signing someone in
-
-```ts
-const { loginWithPassword } = await client.session.loginWithPassword({
-  email,
-  password,
-  cartId, // the anonymous cart carries onto their account
-});
-
-save(loginWithPassword.credentials?.accessToken);
-```
-
-Passing `cartId` is the difference between a shopper who signs in at checkout
-keeping their basket and one who watches it vanish at the moment they commit.
-
-Passwordless works the same way, in two steps:
-
-```ts
-await client.session.sendLoginOtp({ channel: 'EMAIL', identifier: email });
-const { loginWithOtp } = await client.session.loginWithOtp({
-  channel: 'EMAIL', identifier: email, otp, cartId,
-});
-```
-
-`channel` also accepts `SMS` and `WHATSAPP`. Forgotten passwords go through
-`session.requestPasswordReset({ email })` and then
-`session.resetPassword({ token, newPassword })`, where the token comes from the
-mail; a successful reset signs them in.
-
-**The SDK does not store the token.** It hands you one and reads it back
-through `getAccessToken`. Where a session lives — cookie, memory, storage — is
-a decision only your application can make safely, so it stays yours.
+From your own server, a visitor's token you already hold goes through
+`getAccessToken`. **The SDK does not store the token.** Where a session lives —
+cookie, memory, storage — is a decision only your application can make safely,
+so it stays yours.
 
 ### What they own
 
@@ -695,6 +752,62 @@ await client.forms.submit({
 is also why there is no public `startSession`: a session id without its token is
 something that looks usable and is not.
 
+**File questions (a CV, a portfolio).** Pass the files with `submit`; each one
+is uploaded into the session before the answers go in, and the question is
+answered with the number of files uploaded for it:
+
+```ts
+await client.forms.submit({
+  formId: form!.id,
+  submissions: [{ answer: email, formQuestionId: emailQuestion.id }],
+  files: [{ formQuestionId: cvQuestion.id, file: input.files![0] }],
+});
+```
+
+A file must match the question's `fileRestrictions` from `forms.get` —
+`allowedFileTypes` (MIME types such as `application/pdf`, wildcards such as
+`image/*`, or extensions such as `.pdf`), `maxFileSize` and `maxTotalFileSize`
+in bytes, and `maxNumberOfFiles` (8 when unset). The server enforces the type
+and both sizes, and files are capped at 100 MB whatever the question says. A
+refusal throws a `TeachfluenceUserError` whose `params.reason` is
+`FILE_TYPE_NOT_ALLOWED`, `FILE_TOO_LARGE` or `TOTAL_SIZE_EXCEEDED`, and nothing
+is submitted. An empty file, or one over the 100 MB cap, is refused as
+`INVALID` on `clientFileInfo.sizeBytes`, with no `params`. The file count is
+never refused: once a question holds `maxNumberOfFiles` files, each new upload
+replaces the oldest one, so a visitor can swap the CV on a single-file question
+and a retried upload does not get stuck. Check the same restrictions in the
+page first, so the visitor hears about a wrong file before they press send.
+`maxDurationSeconds` (for recordings) and `minNumberOfFiles` are not checked by
+the server. Uploads are rate limited per session and per visitor address; a
+`RATE_LIMITED` refusal carries `retryAfterSeconds`.
+
+The total size is only checked against files already attached to the question,
+and a file is attached a few moments after its upload, not when `submit`
+uploads the next one. So when one `submit` sends several files to the same
+question, `TOTAL_SIZE_EXCEEDED` does not throw: a file that takes the question
+over `maxTotalFileSize` is uploaded, then dropped when it is attached, and
+`submit` still succeeds. Add up the sizes of the files for each question in the
+page and stop before calling `submit` when they exceed `maxTotalFileSize`.
+
+Without the helper, the sequence is: `SdkStartFormSession` → for each file
+`SdkCreateFormQuestionAttachmentUpload` (with the `x-form-session-token`
+header) → POST the file to the returned `apiUrl` as `multipart/form-data`, with
+every `formFields` entry first and the file last in a field named `file` →
+`SdkSubmitFormQuestions` (same header), answering the file question with the
+number of files uploaded. A required file question with no answer leaves the
+response incomplete, even when the file arrived. The file is attached to the
+response a few moments after its upload succeeds.
+
+The file itself goes straight from the browser to the storage host in
+`apiUrl`, not to the API. A site bundle served by Teachfluence allows that host
+in its `connect-src` once the platform has it configured; on your own host,
+allow the `apiUrl` origin in your `connect-src` too, or the browser blocks the
+upload before it starts.
+
+If an upload fails partway, `submit` throws and the session it started stays
+open with whatever files did arrive. Calling `submit` again starts a fresh
+session, so the earlier one is simply abandoned and never counts as a response.
+
 **What the SDK can render today.** `forms.get` selects every question type the
 schema defines, so a text, choice, contact, date, scale, matrix, file or content
 question arrives with the fields needed to draw it. Two caveats:
@@ -755,6 +868,60 @@ each respondent to the list when the form is submitted.
 **Never a `mailto:` link** in place of either. It captures nobody: the address
 never reaches the list, and nothing tells you it did not.
 
+## Free practice
+
+A course's free practice set: a short multiple-choice quiz a visitor solves on
+the course page, signed in or not, before buying. The admin picks the
+questions; the page renders them and reports the visitor's choices.
+
+```ts
+const { publicFreePracticeSet: set } = await client.freePractice.get({
+  courseSlug: 'sat-math',
+});
+
+if (set) {
+  const run = await client.freePractice.start({ courseSlug: set.courseSlug });
+
+  // ...the visitor answers; collect one chosen option per answered question.
+  const { score, total } = await run.finish([
+    { questionId: set.questions[0].id, optionId: chosenOptionId },
+  ]);
+
+  showResult(score, total);
+
+  // Only an address the visitor typed.
+  await run.submitEmail(email);
+}
+```
+
+**`get` answers null** when there is nothing to solve: the course is not
+published or is unlisted, the set is off or empty, or the course belongs to
+another organization than your key's. Render nothing rather than an error.
+
+**The answer key is public, the score is not.** Each option carries `isCorrect`
+and its `explanation`, so a page can mark answers as the visitor goes. `finish`
+sends only the chosen option ids; the server scores them from its own copy of
+the key, and that score is the one the organization sees. Leave an unanswered
+question out — it counts as wrong.
+
+**The run token stays inside the run.** `start` returns `runId`, `total` and the
+two calls that need the run's secret, which they send as
+`x-free-practice-token`; the token itself never reaches your code. A run lives
+as long as the page that started it. With `transport: 'proxy'` the platform's
+proxy forwards the header unchanged.
+
+**Refusals throw a `TeachfluenceUserError`:** `start` answers `NOT_FOUND`
+wherever `get` is null and `RATE_LIMITED` (with `retryAfterSeconds`) after too
+many anonymous starts; a second `finish` answers `CONFLICT`; `submitEmail`
+before `finish` answers `INVALID`, a second, different address `CONFLICT`, an
+address whose domain takes no email `EMAIL_DOMAIN_UNDELIVERABLE`, and too many
+emails from one IP address `RATE_LIMITED`. The same address again succeeds
+without effect.
+
+**The email makes the visitor a lead** of the organization and fires its
+free-practice automations. It records no marketing consent; seeing the result
+never requires it.
+
 ## Resuming a video
 
 Where the signed-in viewer stopped in a video outside a course (an event's
@@ -808,6 +975,44 @@ lesson's video; ask `session.viewer` to know whether anyone is signed in.
   rejection from one, not only a refusal.
 - `keepalive` covers the request, not an asynchronous `getAccessToken` that
   runs before it.
+
+## The support widget
+
+When the support widget is switched on for site bundles, every page of a bundle
+we serve carries a small loader that frames the widget on the page's own origin.
+On `transport: 'proxy'` the frame shares the host's session cookie, so a
+signed-in visitor is recognized with nothing to do.
+
+On `transport: 'direct'` your page holds the visitor's access token and the
+frame cannot read it, so hand it over:
+
+```ts
+// Once the visitor is signed in, and again whenever that changes.
+await client.support.identify({
+  getAccessToken: () => sessionStorage.getItem('tf-token'),
+});
+
+// On sign-out.
+client.support.reset();
+```
+
+- **`getAccessToken` is called again whenever the widget's frame asks**: on its
+  every load, and after the API refused the token it had. Return the CURRENT
+  token, not one captured at sign-in. Return null when nobody is signed in. A
+  throw sends nothing.
+- **The token goes to one place**: the loader's own frame, and only while that
+  frame is on this page's origin. A request for it is answered only when it
+  comes from that frame, on this origin. The frame keeps the token in memory
+  (never in storage) and sends it as `Authorization: Bearer` on the widget's
+  own requests only.
+- **`reset()` stops answering** and tells the frame to drop the token; the
+  widget then shows what an anonymous visitor sees.
+- A token the API refuses leaves the widget anonymous. The frame asks once
+  more; hand it the same token again and it stays anonymous.
+- An expired token is not refused: the API answers it as an anonymous
+  visitor, so the frame does not ask again. When the visitor signs in again,
+  call `identify()` again so the frame gets the new token.
+- On a page without the widget, and on a server, both calls do nothing.
 
 ## Errors
 

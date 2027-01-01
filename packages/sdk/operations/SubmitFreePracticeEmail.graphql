@@ -1,0 +1,12 @@
+mutation SdkSubmitFreePracticeEmail($input: SubmitFreePracticeEmailInput!) {
+  submitFreePracticeEmail(input: $input) {
+    submitted
+    userErrors {
+      code
+      field
+      message
+      params
+      retryAfterSeconds
+    }
+  }
+}

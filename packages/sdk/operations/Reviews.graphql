@@ -1,0 +1,43 @@
+query SdkReviews(
+  $organizationSlug: String!
+  $courseId: ID
+  $minRating: Int
+  $sort: ReviewSort
+  $first: Int! = 20
+  $after: String
+) {
+  organization(slug: $organizationSlug) {
+    id
+    reviewSummary(courseId: $courseId) {
+      average
+      count
+    }
+    reviews(
+      courseId: $courseId
+      minRating: $minRating
+      sort: $sort
+      first: $first
+      after: $after
+    ) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        cursor
+        node {
+          id
+          authorName
+          authorTitle
+          rating
+          body
+          createdAt
+          course {
+            id
+            title
+          }
+        }
+      }
+    }
+  }
+}

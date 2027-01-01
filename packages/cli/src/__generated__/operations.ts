@@ -12,6 +12,12 @@ export const SdkActivateSiteBundle = {
   operationName: 'SdkActivateSiteBundle',
 } as const;
 
+/** `SdkAttachSiteBundleSource` */
+export const SdkAttachSiteBundleSource = {
+  id: '5416c6fde65b898456169a18e1bb82acacb0f220e638f4b69272d087bc466776',
+  operationName: 'SdkAttachSiteBundleSource',
+} as const;
+
 /** `SdkCreateOrgRouteManifestEntry` */
 export const SdkCreateOrgRouteManifestEntry = {
   id: '123a98af5af8ce4df40e45dfb88b21295057c41be47dae279d76c2c47ae69f3c',
@@ -24,6 +30,18 @@ export const SdkCreateSiteBundle = {
   operationName: 'SdkCreateSiteBundle',
 } as const;
 
+/** `SdkCreateSiteBundleSourceDownload` */
+export const SdkCreateSiteBundleSourceDownload = {
+  id: 'a45b7bb202a6d71421aaa0d5444638cc21ebe1fce874ba8f43df1f71668910b0',
+  operationName: 'SdkCreateSiteBundleSourceDownload',
+} as const;
+
+/** `SdkCreateSiteBundleSourceUpload` */
+export const SdkCreateSiteBundleSourceUpload = {
+  id: 'd93cc508995d15a17cbc61eda52df268d2c43909218168c0e432acb69b99d34a',
+  operationName: 'SdkCreateSiteBundleSourceUpload',
+} as const;
+
 /** `SdkDeleteOrgRouteManifestEntry` */
 export const SdkDeleteOrgRouteManifestEntry = {
   id: 'd8e325004837350f3fca61ad2f301b285a3043025c1469de83d0e7970ba815ce',
@@ -34,6 +52,12 @@ export const SdkDeleteOrgRouteManifestEntry = {
 export const SdkFinalizeSiteBundle = {
   id: '7d0aed4b26f18449312247b689ee6ae2ab8994945bec29629652a736bd5fecaf',
   operationName: 'SdkFinalizeSiteBundle',
+} as const;
+
+/** `SdkMergeLiveSiteBundle` */
+export const SdkMergeLiveSiteBundle = {
+  id: '4a61a042c27785fe5d0da3aa3d2be9bcb0e7cb1e42a2a6a8f3ce038c9ecd81ef',
+  operationName: 'SdkMergeLiveSiteBundle',
 } as const;
 
 /** `SdkOrgRouteManifestEntries` */
@@ -58,6 +82,30 @@ export const SdkPinGeneratedPageEntity = {
 export const SdkSignSiteBundleUpload = {
   id: '67607273c385a7721429b0ce86e4a6b99241f470cb63d8b4960d46370c4c262b',
   operationName: 'SdkSignSiteBundleUpload',
+} as const;
+
+/** `SdkSiteBundleDiff` */
+export const SdkSiteBundleDiff = {
+  id: '660386dfeb340f4d6006f656e4a6c5975ae06b40fc7608c6852ad716a6f43e0f',
+  operationName: 'SdkSiteBundleDiff',
+} as const;
+
+/** `SdkSiteBundleHistory` */
+export const SdkSiteBundleHistory = {
+  id: 'a822e798dc17c11fe6a3ff6b8bbf81ab744aa957ad386e5609138f130953307d',
+  operationName: 'SdkSiteBundleHistory',
+} as const;
+
+/** `SdkSiteVersionFiles` */
+export const SdkSiteVersionFiles = {
+  id: '5ea34ce4cdfa5a962150b9aa7de9521dd4e291e52215940c13e1a77425bb288a',
+  operationName: 'SdkSiteVersionFiles',
+} as const;
+
+/** `SdkSiteVersions` */
+export const SdkSiteVersions = {
+  id: 'a67acadc3874f10cf738a92e18a5cc137d5d5c2644b6ee8f09d04cdcf81f0251',
+  operationName: 'SdkSiteVersions',
 } as const;
 
 /** `SdkUnpinGeneratedPageEntity` */

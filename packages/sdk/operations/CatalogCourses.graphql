@@ -1,0 +1,67 @@
+query SdkCatalogCourses(
+  $organizationSlug: String!
+  $first: Int! = 20
+  $after: String
+  $query: String
+  $tagIds: [ID!]
+  $excludeTagIds: [ID!]
+  $sortBy: CourseSortInput
+  $currency: Currency
+) {
+  organization(slug: $organizationSlug) {
+    id
+    courses(
+      first: $first
+      after: $after
+      query: $query
+      tagIds: $tagIds
+      excludeTagIds: $excludeTagIds
+      sortBy: $sortBy
+      statuses: [PUBLISHED]
+    ) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        cursor
+        node {
+          id
+          slug
+          title
+          shortDescription
+          image
+          tags {
+            id
+            name
+            slug
+            color
+            icon
+          }
+          currentAcademicTerm {
+            id
+            slug
+            title
+            image
+            startDate
+            publicSaleState
+            salesPaused
+            sellingPrice(currency: $currency) {
+              amount
+              currency
+            }
+            discountedPrice(currency: $currency) {
+              amount
+              currency
+            }
+            originalPrice(currency: $currency) {
+              amount
+              currency
+            }
+          }
+        }
+      }
+    }
+  }
+}

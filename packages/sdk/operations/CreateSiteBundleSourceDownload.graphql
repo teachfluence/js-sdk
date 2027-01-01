@@ -1,0 +1,10 @@
+mutation SdkCreateSiteBundleSourceDownload($input: SiteBundleSourceInput!) {
+  createSiteBundleSourceDownload(input: $input) {
+    url
+    userErrors {
+      code
+      field
+      message
+    }
+  }
+}

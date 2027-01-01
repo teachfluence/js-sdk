@@ -5,12 +5,12 @@ import type { Args } from './args.js';
 import { createSiteArchive, uploadArchive } from './archive.js';
 import { discoverFiles } from './deploy.js';
 import { PublishedButUnverifiedError, UsageError } from './errors.js';
+import { readGitSource } from './git.js';
 import { callTool, McpToolError } from './mcp.js';
 import { apiBaseUrl, browserCredential, forgetCredential } from './oauth.js';
 
 interface PublishResult {
-  status: 'ACTIVATED' | 'CHECK_FAILED' | 'MOUNT_UNUSABLE' | 'PUBLISH_PENDING' | 'SCANNING';
-  version?: number;
+  status: 'ACTIVATED' | 'ALREADY_LIVE' | 'CHECK_FAILED' | 'MOUNT_UNUSABLE' | 'PUBLISH_PENDING' | 'SCANNING';
 }
 
 interface SiteStatus {
@@ -25,9 +25,14 @@ function shadowReportId(message: string): string | null {
   return /acknowledgeShadowing:\s*"([^"]+)"/.exec(message)?.[1] ?? null;
 }
 
-/** One explicit demo command: discover, archive, verify/import, activate. */
 export async function publishDemoSite(args: Args): Promise<void> {
+  if (args.storeSource) {
+    throw new UsageError('--source works with a secret key, not with --publish.');
+  }
+
   const apiBase = apiBaseUrl();
+  const source = await readGitSource(args.directory, process.env);
+
   const files = await discoverFiles(args.directory, {
     allowProjectRoot: args.allowProjectRoot,
   });
@@ -89,6 +94,13 @@ export async function publishDemoSite(args: Args): Promise<void> {
     from: 'empty',
     idempotencyKey: randomUUID(),
     label: args.sourceLabel,
+    ...(source
+      ? {
+          commitSha: source.commitSha,
+          isBuildOutput: source.isBuildOutput,
+          isExactlyCommit: source.changedPaths.length === 0 && source.isPushed,
+        }
+      : {}),
     mount: { assetPrefix: '', scope: 'SITE' },
   });
   console.log(`Created draft ${draft.bundleId}.`);
@@ -131,6 +143,9 @@ export async function publishDemoSite(args: Args): Promise<void> {
     confirmSlug: args.organizationSlug,
     expectedCurrentVersion: before.dbVersion ?? 0,
     requireDemo: true,
+    ...(args.overwriteVersions.length > 0
+      ? { overwriteVersions: args.overwriteVersions }
+      : {}),
   };
 
   const publish = async (): Promise<PublishResult> => {
@@ -154,8 +169,6 @@ export async function publishDemoSite(args: Args): Promise<void> {
   let published = await publish();
 
   if (published.status === 'SCANNING') {
-    // The import is complete, but the content scan is running in the backend.
-    // Keep this one command alive until it finishes; do not claim success yet.
     const deadline = Date.now() + 120_000;
 
     while (Date.now() < deadline) {
@@ -178,6 +191,11 @@ export async function publishDemoSite(args: Args): Promise<void> {
   if (published.status === 'SCANNING') {
     throw new Error(`Site scan timed out for draft ${draft.bundleId}. It may finish later; inspect site_versions_get before retrying.`);
   }
+  if (published.status === 'ALREADY_LIVE') {
+    console.log('Nothing to publish: the same files are already live.');
+
+    return;
+  }
   if (published.status !== 'ACTIVATED' && published.status !== 'PUBLISH_PENDING') {
     throw new Error(`Draft ${draft.bundleId} is not published (status ${published.status}). Review site_versions_get.`);
   }
@@ -185,23 +203,21 @@ export async function publishDemoSite(args: Args): Promise<void> {
   console.log(`Demo v${draft.version} accepted; checking the public path.`);
   const probeInput = { path: `/${archive.probePath}` };
   const deadline = Date.now() + 45_000;
+  const isServed = (status: SiteStatus) =>
+    status.state === 'serving' &&
+    status.dbVersion === draft.version &&
+    status.requestedPathServed === true;
   let serving = await call<SiteStatus>('site_serving_status', probeInput);
 
-  while (Date.now() <= deadline) {
-
-    if (
-      serving.state === 'serving' &&
-      serving.dbVersion === draft.version &&
-      serving.requestedPathServed === true
-    ) {
-      console.log(`Demo v${draft.version} is serving, including /${archive.probePath}.`);
-
-      return;
-    }
-    if (Date.now() >= deadline) break;
-
+  while (!isServed(serving) && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 3000));
     serving = await call<SiteStatus>('site_serving_status', probeInput);
+  }
+
+  if (isServed(serving)) {
+    console.log(`Demo v${draft.version} is serving, including /${archive.probePath}.`);
+
+    return;
   }
 
   throw new PublishedButUnverifiedError(

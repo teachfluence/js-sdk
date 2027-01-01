@@ -3,7 +3,19 @@ import type {
   SdkAddCouponCodeMutationVariables,
   SdkAttachmentWatermarkJobQueryVariables,
   SdkCartQueryVariables,
+  SdkCatalogBundleQueryVariables,
+  SdkCatalogBundlesQueryVariables,
+  SdkCatalogCourseQueryVariables,
+  SdkCatalogCoursesQueryVariables,
+  SdkCatalogCourseTermsQueryVariables,
+  SdkCatalogInstructorQueryVariables,
+  SdkCatalogInstructorsQueryVariables,
+  SdkCatalogLiveEventQueryVariables,
+  SdkCatalogLiveEventsQueryVariables,
+  SdkCatalogMegaMenuQueryVariables,
   SdkCatalogQueryVariables,
+  SdkCatalogSitemapPagesQueryVariables,
+  SdkCatalogSitemapQueryVariables,
   SdkCoachingSessionQueryVariables,
   SdkCommunityCommentRepliesQueryVariables,
   SdkCommunityEventsQueryVariables,
@@ -31,9 +43,11 @@ import type {
   SdkDeleteCommunityCommentMutationVariables,
   SdkDeleteCommunityPostMutationVariables,
   SdkDigitalProductQueryVariables,
+  SdkFinishFreePracticeRunMutationVariables,
   SdkFormQueryVariables,
   SdkForumPostQueryVariables,
   SdkForumQueryVariables,
+  SdkFreePracticeSetQueryVariables,
   SdkGetAttachmentUrlMutationVariables,
   SdkJoinCommunitySpaceMutationVariables,
   SdkLeaveCommunitySpaceMutationVariables,
@@ -81,6 +95,18 @@ import {
   SdkAttachmentWatermarkJob,
   SdkCart,
   SdkCatalog,
+  SdkCatalogBundle,
+  SdkCatalogBundles,
+  SdkCatalogCourse,
+  SdkCatalogCourses,
+  SdkCatalogCourseTerms,
+  SdkCatalogInstructor,
+  SdkCatalogInstructors,
+  SdkCatalogLiveEvent,
+  SdkCatalogLiveEvents,
+  SdkCatalogMegaMenu,
+  SdkCatalogSitemap,
+  SdkCatalogSitemapPages,
   SdkCoachingSession,
   SdkCommunityCommentReplies,
   SdkCommunityEvents,
@@ -101,6 +127,7 @@ import {
   SdkCreateCommunityComment,
   SdkCreateCommunityPost,
   SdkCreateDraftAssignmentSubmission,
+  SdkCreateFormQuestionAttachmentUpload,
   SdkCreateForumPost,
   SdkCreateForumPostComment,
   SdkCreateOrder,
@@ -108,9 +135,11 @@ import {
   SdkDeleteCommunityComment,
   SdkDeleteCommunityPost,
   SdkDigitalProduct,
+  SdkFinishFreePracticeRun,
   SdkForm,
   SdkForum,
   SdkForumPost,
+  SdkFreePracticeSet,
   SdkGetAttachmentUrl,
   SdkJoinCommunitySpace,
   SdkLeaveCommunitySpace,
@@ -135,8 +164,10 @@ import {
   SdkSetCommunityCommentReaction,
   SdkSetCommunityPostReaction,
   SdkStartFormSession,
+  SdkStartFreePracticeRun,
   SdkSubmitAssignmentSubmission,
   SdkSubmitFormQuestions,
+  SdkSubmitFreePracticeEmail,
   SdkSubmitQuiz,
   SdkSubscribeMailingList,
   SdkUpcomingCommunityEvents,
@@ -162,6 +193,8 @@ import {
   TeachfluenceTransportError,
   TeachfluenceUserError,
 } from './errors.js';
+import { TeachfluenceSite } from './site.js';
+import { type SupportIdentifyOptions, SupportWidgetIdentity } from './support.js';
 
 /**
  * Transport for the Teachfluence SDK (PI-1511 Phase 4).
@@ -262,18 +295,6 @@ function assertKeyIsSafeForEnvironment(apiKey: string | undefined): void {
 }
 
 /**
- * The checkout page is a different origin from the API, and the SDK cannot
- * derive one from the other — `api.teachfluence.com` maps to
- * `teachfluence.com` in production, but nothing about `http://localhost:4000`
- * says where its checkout lives.
- *
- * So an integrator who points `baseUrl` at staging and forgets
- * `checkoutBaseUrl` would place orders on staging and then redirect real
- * buyers to the PRODUCTION payment page, for an order id that does not exist
- * there. Silently defaulting is what makes that possible; refusing to guess is
- * the fix.
- */
-/**
  * `proxyPath` must be RELATIVE, and this refuses rather than documents it.
  *
  * An absolute one makes every call cross-origin, at which point two things
@@ -317,6 +338,18 @@ function assertProxyPathIsRelative(proxyPath: string | undefined): void {
   }
 }
 
+/**
+ * The checkout page is a different origin from the API, and the SDK cannot
+ * derive one from the other — `api.teachfluence.com` maps to
+ * `teachfluence.com` in production, but nothing about `http://localhost:4000`
+ * says where its checkout lives.
+ *
+ * So an integrator who points `baseUrl` at staging and forgets
+ * `checkoutBaseUrl` would place orders on staging and then redirect real
+ * buyers to the PRODUCTION payment page, for an order id that does not exist
+ * there. Silently defaulting is what makes that possible; refusing to guess is
+ * the fix.
+ */
 function assertCheckoutOriginIsResolvable(
   options: TeachfluenceClientOptions,
 ): void {
@@ -378,6 +411,8 @@ export class TeachfluenceClient {
    * request rather than racing.
    */
   private organizationIdPromise: Promise<string> | null = null;
+  /** Created on the first `support.*` call: most clients never make one. */
+  private supportWidgetIdentity: SupportWidgetIdentity | null = null;
 
   /**
    * Assessed work.
@@ -451,6 +486,19 @@ export class TeachfluenceClient {
    * publishable key grants nothing a visitor could not already see.
    */
   readonly catalog = {
+    /**
+     * One bundle by slug, with what it contains. `null` for a slug that does
+     * not exist or a bundle the organization switched off.
+     */
+    bundle: (variables: WithoutOrg<SdkCatalogBundleQueryVariables>) =>
+      this.execute(SdkCatalogBundle, this.withOrg(variables)),
+    /**
+     * The organization's bundles, one page at a time. Filter by `tagIds` /
+     * `excludeTagIds` and order with `sortBy`; pass `pageInfo.endCursor` back
+     * as `after` for the next page. `first` accepts 1–100.
+     */
+    bundles: (variables: WithoutOrg<SdkCatalogBundlesQueryVariables> = {}) =>
+      this.execute(SdkCatalogBundles, this.withOrg(variables)),
     coachingSession: (variables: WithoutOrg<SdkCoachingSessionQueryVariables>) =>
       this.execute(SdkCoachingSession, this.withOrg(variables)),
     /**
@@ -516,6 +564,35 @@ export class TeachfluenceClient {
     courseCustomFields: (
       variables: WithoutOrg<SdkCourseCustomFieldsQueryVariables>,
     ) => this.execute(SdkCourseCustomFields, this.withOrg(variables)),
+    /**
+     * Everything a course page shows a visitor: the current term's prices and
+     * sale state, its outline (titles only), instructors, public custom fields
+     * and the review summary. Nothing about the viewer, so the answer can be
+     * built once and cached; use `course` for the viewer's own buy state.
+     */
+    coursePage: (variables: WithoutOrg<SdkCatalogCourseQueryVariables>) =>
+      this.execute(SdkCatalogCourse, this.withOrg(variables)),
+    /**
+     * The organization's published courses, one page at a time, for a
+     * catalog grid. Only published, listed courses come back to a
+     * publishable key; the server decides that, not the document. Filter by
+     * `tagIds` / `excludeTagIds`, search with `query`, order with `sortBy`.
+     * `first` accepts 1–100. Each row carries what a card shows: the
+     * course's tags and its current term's image, start date, sale state and
+     * prices. Instructors, custom fields and content stats are on
+     * `coursePage`.
+     */
+    courses: (variables: WithoutOrg<SdkCatalogCoursesQueryVariables> = {}) =>
+      this.execute(SdkCatalogCourses, this.withOrg(variables)),
+    /**
+     * Course terms and live events in one ordering (`types` defaults to both),
+     * for an events or recordings page that sells the two side by side. Each
+     * entry carries its `course` and, for a live event, its date and place.
+     * Instructors are on `coursePage` and `liveEventPage`.
+     */
+    courseTerms: (
+      variables: WithoutOrg<SdkCatalogCourseTermsQueryVariables> = {},
+    ) => this.execute(SdkCatalogCourseTerms, this.withOrg(variables)),
     digitalProduct: (variables: WithoutOrg<SdkDigitalProductQueryVariables>) =>
       this.execute(SdkDigitalProduct, this.withOrg(variables)),
     /**
@@ -558,11 +635,65 @@ export class TeachfluenceClient {
     eventSeries: (
       variables: WithoutOrg<SdkPublicCommunityEventSeriesQueryVariables>,
     ) => this.execute(SdkPublicCommunityEventSeries, this.withOrg(variables)),
+    /**
+     * One public instructor by slug, with their course terms, live events and
+     * coaching sessions. `null` for a member who is not listed publicly.
+     */
+    instructor: (variables: WithoutOrg<SdkCatalogInstructorQueryVariables>) =>
+      this.execute(SdkCatalogInstructor, this.withOrg(variables)),
+    /**
+     * The organization's publicly listed team members, for an instructors
+     * page. Narrow with `tagIds`; `first` accepts 1–100.
+     */
+    instructors: (
+      variables: WithoutOrg<SdkCatalogInstructorsQueryVariables> = {},
+    ) => this.execute(SdkCatalogInstructors, this.withOrg(variables)),
     /** Courses, bundles, digital products and live events in one round trip. */
     list: (variables: WithoutOrg<SdkCatalogQueryVariables> = {}) =>
       this.execute(SdkCatalog, this.withOrg(variables)),
     liveEvent: (variables: WithoutOrg<SdkLiveEventQueryVariables>) =>
       this.execute(SdkLiveEvent, this.withOrg(variables)),
+    /**
+     * Everything a live event page shows a visitor — date, place, prices,
+     * capacity and hosts — with nothing about the viewer. Use `liveEvent`
+     * for the viewer's own buy state.
+     */
+    liveEventPage: (variables: WithoutOrg<SdkCatalogLiveEventQueryVariables>) =>
+      this.execute(SdkCatalogLiveEvent, this.withOrg(variables)),
+    /**
+     * The organization's published live events, one page at a time. The same
+     * filters as `courses`; `first` accepts 1–100.
+     */
+    liveEvents: (
+      variables: WithoutOrg<SdkCatalogLiveEventsQueryVariables> = {},
+    ) => this.execute(SdkCatalogLiveEvents, this.withOrg(variables)),
+    /**
+     * What a store menu needs in one round trip: the organization's tag groups
+     * with their public tags, and the first `first` courses, bundles, digital
+     * products and coaching sessions with their tag ids, so the menu can be
+     * grouped by tag on your side. `tagIds` / `excludeTagIds` narrow every list.
+     * Entries are links (id, slug, title, image), without prices or sale
+     * state; the `courses`, `bundles` and `liveEvents` lists carry those.
+     */
+    megaMenu: (variables: WithoutOrg<SdkCatalogMegaMenuQueryVariables> = {}) =>
+      this.execute(SdkCatalogMegaMenu, this.withOrg(variables)),
+    /**
+     * The organization's product pages that belong in a sitemap — courses,
+     * bundles, live events, digital products, coaching sessions, instructors
+     * and tags — each with its path, when it last changed, and the slug of
+     * what it is about. Pages of unlisted products, and addresses your own
+     * deployed site answers, are left out. Narrow to one kind with
+     * `entityType`; page with `after`.
+     */
+    sitemap: (variables: WithoutOrg<SdkCatalogSitemapQueryVariables> = {}) =>
+      this.execute(SdkCatalogSitemap, this.withOrg(variables)),
+    /**
+     * The organization's active web pages with when each last changed. Skip a
+     * page with `noindex` or `unlisted` set when building a sitemap.
+     */
+    sitemapPages: (
+      variables: WithoutOrg<SdkCatalogSitemapPagesQueryVariables> = {},
+    ) => this.execute(SdkCatalogSitemapPages, this.withOrg(variables)),
     /**
      * Membership: the organization's subscription products, their tiers, and
      * what each tier costs per interval.
@@ -696,10 +827,11 @@ export class TeachfluenceClient {
    *
    * WHICH TRANSPORT. On a page WE serve, use `transport: 'proxy'`: the visitor
    * signed in at `/giris` on that very host, the session cookie is host-only, and
-   * the browser carries it for you. Anywhere else, sign in through
-   * `session.loginWithOtp` / `loginWithPassword` and let `getAccessToken` supply
-   * the bearer token — the API does not grant credentials to an origin it does
-   * not serve, so a cookie cannot work there.
+   * the browser carries it for you. A publishable key cannot sign anyone in:
+   * send the visitor to the organization's sign-in page, `/giris`. From your
+   * own server, pass a token you already hold through `getAccessToken` — the
+   * API does not grant credentials to an origin it does not serve, so a cookie
+   * cannot work there.
    *
    * WHAT A VIEWER MAY DO IS THE SERVER'S ANSWER, not yours. Every space and post
    * carries its own `viewerCan…` fields; render the composer, the reply box and
@@ -922,6 +1054,21 @@ export class TeachfluenceClient {
         utmMedium?: string;
         utmSource?: string;
       };
+      /**
+       * Files answering FILE questions, e.g. a CV. Each one is uploaded into
+       * the session before the answers are submitted, and the question is
+       * answered with the number of files uploaded for it. Every file must
+       * match the question's `fileRestrictions` from `forms.get`; a refusal
+       * throws a `TeachfluenceUserError` and nothing is submitted. The total
+       * size is checked only against files already attached, so several files
+       * for one question must be summed against `maxTotalFileSize` before the
+       * call: a file over the total is dropped after upload, without an error.
+       */
+      files?: ReadonlyArray<{
+        file: Blob;
+        formQuestionId: string;
+        filename?: string;
+      }>;
       sendResponseCopyToEmail?: string;
     }) => {
       const started = await this.execute(SdkStartFormSession, {
@@ -948,6 +1095,23 @@ export class TeachfluenceClient {
       }
 
       const token = started.startFormSession?.anonAccessToken;
+      const uploadedPerQuestion = new Map<string, number>();
+
+      for (const upload of input.files ?? []) {
+        await this.uploadFormQuestionFile(session.id, upload, token);
+        uploadedPerQuestion.set(
+          upload.formQuestionId,
+          (uploadedPerQuestion.get(upload.formQuestionId) ?? 0) + 1,
+        );
+      }
+
+      const submissions = input.submissions.filter(
+        (submission) => !uploadedPerQuestion.has(String(submission.formQuestionId)),
+      );
+
+      for (const [formQuestionId, count] of uploadedPerQuestion) {
+        submissions.push({ answer: String(count), formQuestionId });
+      }
 
       return this.execute(
         SdkSubmitFormQuestions,
@@ -955,7 +1119,7 @@ export class TeachfluenceClient {
           input: {
             formSessionId: session.id,
             sendResponseCopyToEmail: input.sendResponseCopyToEmail,
-            submissions: input.submissions,
+            submissions,
           },
         },
         // Absent for a SIGNED-IN viewer, whose own credential already
@@ -999,6 +1163,102 @@ export class TeachfluenceClient {
     reactToPost: (
       input: SdkUpdateForumPostReactionMutationVariables['input'],
     ) => this.execute(SdkUpdateForumPostReaction, { input }),
+  };
+
+  /**
+   * A course's free practice set — a short multiple-choice quiz a visitor
+   * solves on the course page, signed in or not, before buying.
+   *
+   * THE ANSWER KEY IS PUBLIC. `get` returns every option's `isCorrect` and
+   * `explanation`, so a page can mark answers as the visitor goes. The SCORE is
+   * not the page's to report: `finish` sends the chosen options and the server
+   * scores them from its own copy of the key.
+   *
+   * THE RUN TOKEN IS NOT YOURS TO CARRY, as with `forms`. `start` returns a run
+   * whose `finish` and `submitEmail` hold its token in a closure and send it as
+   * `x-free-practice-token`, so it never reaches the caller, a store or a log.
+   * The run lives as long as the page that started it.
+   */
+  readonly freePractice = {
+    /**
+     * The set for a course, by slug. Null when the course has none a visitor
+     * can solve: not published, unlisted, the set switched off or empty, or a
+     * course of another organization than your key's.
+     */
+    get: (variables: WithoutOrg<SdkFreePracticeSetQueryVariables>) =>
+      this.execute(SdkFreePracticeSet, this.withOrg(variables)),
+
+    /**
+     * Start a run of a course's set. Refused with `NOT_FOUND` wherever `get`
+     * answers null, and with `RATE_LIMITED` (with `retryAfterSeconds`) after
+     * too many anonymous starts.
+     */
+    start: async (variables: { courseSlug: string }) => {
+      const started = await this.execute(SdkStartFreePracticeRun, {
+        input: {
+          courseSlug: variables.courseSlug,
+          organizationSlug: this.options.organizationSlug,
+        },
+      });
+
+      const { anonAccessToken, runId, total } = started.startFreePracticeRun;
+
+      if (!runId || !anonAccessToken || total == null) {
+        // `execute` has already thrown any `userErrors` as a
+        // `TeachfluenceUserError`; reaching this means neither came back.
+        throw new TeachfluenceOperationError(
+          'startFreePracticeRun returned no run.',
+          { errors: [], operationId: SdkStartFreePracticeRun.id },
+        );
+      }
+
+      const token = { freePracticeToken: anonAccessToken };
+
+      return {
+        runId,
+        total,
+        /**
+         * Send the chosen option per answered question; leave unanswered ones
+         * out (they count as wrong). Resolves with the server's `score` and
+         * `total`. A run finishes once: a second call answers `CONFLICT`.
+         */
+        finish: async (
+          answers: SdkFinishFreePracticeRunMutationVariables['input']['answers'],
+        ) => {
+          const finished = await this.execute(
+            SdkFinishFreePracticeRun,
+            { input: { answers, runId } },
+            token,
+          );
+
+          const { score, total: scoredOutOf } = finished.finishFreePracticeRun;
+
+          if (score == null || scoredOutOf == null) {
+            throw new TeachfluenceOperationError(
+              'finishFreePracticeRun returned no score.',
+              { errors: [], operationId: SdkFinishFreePracticeRun.id },
+            );
+          }
+
+          return { score, total: scoredOutOf };
+        },
+        /**
+         * Leave the visitor's email on the finished run, which makes them a
+         * lead of the organization. Resolves with nothing; a refusal throws
+         * (`INVALID` before `finish`, `CONFLICT` for a second, different
+         * address, `EMAIL_DOMAIN_UNDELIVERABLE` for a domain that takes no
+         * email, `RATE_LIMITED` after too many emails from one IP address).
+         * Only send an address the visitor typed and agreed to.
+         */
+        submitEmail: async (email: string): Promise<void> => {
+          await this.execute(
+            SdkSubmitFreePracticeEmail,
+            { input: { email, runId } },
+            token,
+          );
+        },
+      };
+    },
   };
 
   /**
@@ -1128,6 +1388,9 @@ export class TeachfluenceClient {
   /**
    * Who the visitor is, and how they become someone.
    *
+   * The sign-in, sign-in code and password-reset operations are refused for a
+   * publishable key; on a site, visitors sign in at `/giris`.
+   *
    * A successful login returns an ACCESS TOKEN — the SDK does not store it.
    * Persist it however your site persists sessions and hand it back through
    * the `getAccessToken` option; that separation is deliberate, because where
@@ -1161,6 +1424,32 @@ export class TeachfluenceClient {
       input: WithResolvedOrg<SdkSendLoginOtpMutationVariables['input']>,
     ) => this.execute(SdkSendLoginOtp, { input: await this.withOrgId(input) }),
     viewer: () => this.execute(SdkViewerSession, {}),
+  };
+
+  readonly site: TeachfluenceSite;
+
+  /**
+   * The support widget on a site bundle we serve, told who the visitor is.
+   *
+   * Only for the `'direct'` transport, where the page holds the visitor's
+   * access token: on `'proxy'` the widget's frame shares the session cookie
+   * and already knows them. Call `identify` once a visitor is signed in (and
+   * again after a sign-in changes who it is); `getAccessToken` is called now
+   * and whenever the widget's frame asks — on its every load, and after the
+   * API refused the token it had — so return the CURRENT token. Call `reset`
+   * on sign-out: the frame drops the token and shows the anonymous widget.
+   *
+   * The token goes only to the support widget's frame on THIS page's origin,
+   * which keeps it in memory (never in storage) and sends it as a bearer on
+   * the widget's own requests only. On a page without the widget, and on a
+   * server, both do nothing.
+   */
+  readonly support = {
+    /** Hand the signed-in visitor's token to the support widget frame. */
+    identify: (options: SupportIdentifyOptions): Promise<void> =>
+      this.supportIdentity().identify(options),
+    /** Signed out: the widget frame drops the token. */
+    reset: (): void => this.supportIdentity().reset(),
   };
 
   /**
@@ -1224,6 +1513,11 @@ export class TeachfluenceClient {
     this.checkoutBaseUrl = (
       options.checkoutBaseUrl ?? DEFAULT_CHECKOUT_BASE_URL
     ).replace(/\/+$/, '');
+    this.site = new TeachfluenceSite(this, {
+      checkoutBaseUrl: options.checkoutBaseUrl,
+      defaultCheckoutBaseUrl: DEFAULT_CHECKOUT_BASE_URL,
+      organizationSlug: options.organizationSlug,
+    });
 
     const fetchImpl = options.fetch ?? globalThis.fetch;
 
@@ -1236,6 +1530,70 @@ export class TeachfluenceClient {
     // Bind so a runtime that requires `fetch` be called on its global (undici,
     // some edge runtimes) does not throw an illegal-invocation error.
     this.doFetch = fetchImpl.bind(globalThis);
+  }
+
+  private supportIdentity(): SupportWidgetIdentity {
+    this.supportWidgetIdentity ??= new SupportWidgetIdentity();
+
+    return this.supportWidgetIdentity;
+  }
+
+  private async uploadFormQuestionFile(
+    formSessionId: string,
+    upload: { file: Blob; formQuestionId: string; filename?: string },
+    formSessionToken: string | null | undefined,
+  ): Promise<void> {
+    const pickedName = (upload.file as Blob & { name?: unknown }).name;
+    const filename =
+      upload.filename ?? (typeof pickedName === 'string' && pickedName ? pickedName : 'file');
+
+    const created = await this.execute(
+      SdkCreateFormQuestionAttachmentUpload,
+      {
+        input: {
+          clientFileInfo: {
+            contentType: upload.file.type || 'application/octet-stream',
+            filename,
+            sizeBytes: upload.file.size,
+          },
+          formQuestionId: upload.formQuestionId,
+          formSessionId,
+        },
+      },
+      formSessionToken ? { formSessionToken } : undefined,
+    );
+
+    const target = created.createFormQuestionAttachmentUpload;
+
+    if (!target?.apiUrl || !target.formFields) {
+      throw new TeachfluenceOperationError(
+        'createFormQuestionAttachmentUpload returned no upload target.',
+        { errors: [], operationId: SdkCreateFormQuestionAttachmentUpload.id },
+      );
+    }
+
+    const body = new FormData();
+
+    for (const [name, value] of Object.entries(target.formFields as Record<string, unknown>)) {
+      body.append(name, String(value));
+    }
+
+    body.append('file', upload.file, filename);
+
+    let response: Response;
+
+    try {
+      response = await this.doFetch(target.apiUrl, { body, method: 'POST' });
+    } catch (error) {
+      throw new TeachfluenceTransportError('The file upload failed.', { cause: error });
+    }
+
+    if (!response.ok) {
+      throw new TeachfluenceTransportError(
+        `The file upload was refused with HTTP ${response.status}.`,
+        { status: response.status },
+      );
+    }
   }
 
   /** Fills in the organization slug the client was constructed with. */
@@ -1288,6 +1646,12 @@ export class TeachfluenceClient {
        */
       formSessionToken?: string;
       /**
+       * The anonymous token of a free practice run started by
+       * `freePractice.start`, for finishing it or leaving an email on it. A
+       * named field for the same reasons as `formSessionToken`.
+       */
+      freePracticeToken?: string;
+      /**
        * Let the request outlive the page — for a write sent as the visitor
        * leaves it, such as `videos.updateWatchState` on `visibilitychange`.
        * Applies to the fetch, not to an asynchronous `getAccessToken` awaited
@@ -1307,6 +1671,9 @@ export class TeachfluenceClient {
     // because the only thing they can pass is this.
     if (init?.formSessionToken) {
       headers['x-form-session-token'] = init.formSessionToken;
+    }
+    if (init?.freePracticeToken) {
+      headers['x-free-practice-token'] = init.freePracticeToken;
     }
     // `X-Org-Api-Key`, not `X-Api-Key`: the latter is the platform's INTERNAL
     // service credential. Two trust domains must not share a header name.

@@ -1,0 +1,33 @@
+query SdkSiteVersions($slug: String!, $first: Int!, $after: String) {
+  organization(slug: $slug) {
+    id
+    siteBundles(first: $first, after: $after) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        node {
+          id
+          version
+          status
+          checkStatus
+          sourceLabel
+          source {
+            fileCount
+          }
+          commitSha
+          hasUncommittedChanges
+          lastActivatedAt
+          servedClaims {
+            pathPattern
+            scope
+          }
+          builtOn {
+            version
+          }
+        }
+      }
+    }
+  }
+}

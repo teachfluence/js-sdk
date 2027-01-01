@@ -1,0 +1,69 @@
+query SdkCatalogLiveEvents(
+  $organizationSlug: String!
+  $first: Int! = 20
+  $after: String
+  $query: String
+  $tagIds: [ID!]
+  $excludeTagIds: [ID!]
+  $sortBy: LiveEventSortInput
+  $currency: Currency
+) {
+  organization(slug: $organizationSlug) {
+    id
+    liveEvents(
+      first: $first
+      after: $after
+      query: $query
+      tagIds: $tagIds
+      excludeTagIds: $excludeTagIds
+      sortBy: $sortBy
+      statuses: [PUBLISHED]
+    ) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        cursor
+        node {
+          id
+          slug
+          title
+          shortDescription
+          image
+          startDate
+          endDate
+          hasEnded
+          locationType
+          platform
+          venueName
+          addressLine
+          city
+          tags {
+            id
+            name
+            slug
+            color
+            icon
+          }
+          publicSaleState
+          salesPaused
+          remainingCapacity
+          sellingPrice(currency: $currency) {
+            amount
+            currency
+          }
+          discountedPrice(currency: $currency) {
+            amount
+            currency
+          }
+          originalPrice(currency: $currency) {
+            amount
+            currency
+          }
+        }
+      }
+    }
+  }
+}

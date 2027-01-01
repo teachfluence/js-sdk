@@ -1,0 +1,13 @@
+mutation SdkFinishFreePracticeRun($input: FinishFreePracticeRunInput!) {
+  finishFreePracticeRun(input: $input) {
+    score
+    total
+    userErrors {
+      code
+      field
+      message
+      params
+      retryAfterSeconds
+    }
+  }
+}

@@ -1,10 +1,11 @@
 name: Publish
 
-# Manual only, and deliberately so. Publishing to npm is irreversible — a
+# Dispatched, never push-triggered. Publishing to npm is irreversible — a
 # version number can be deprecated but never reused — and these packages are a
-# public API contract for customers building their own frontends. A push-
-# triggered publish would mean any sync from upstream could freeze a surface
-# nobody reviewed as a release.
+# public API contract for customers building their own frontends. Upstream
+# dispatches it after a reviewed version bump merges and its sync lands here;
+# a push-triggered publish would mean any sync could freeze a surface nobody
+# reviewed as a release.
 on:
   workflow_dispatch:
     inputs:
@@ -81,17 +82,29 @@ jobs:
       # rather than a flag here, so it cannot be lost by editing this file.
       #
       # Separate steps on purpose: if the second publish fails, the log says
-      # which package is already on npm and which still needs a release. npm
-      # refuses to reuse a version, so a blind re-run of a combined step would
-      # fail on the one that succeeded.
+      # which package is already on npm and which still needs a release. A
+      # release usually raises one package, and npm refuses to reuse a version,
+      # so each step skips a version npm already has.
       - name: Publish @teachfluence/sdk
         if: ${{ !inputs.dry_run }}
-        run: npm publish -w @teachfluence/sdk
+        run: |
+          VERSION=$(node -p "require('./packages/sdk/package.json').version")
+          if [ -n "$(npm view "@teachfluence/sdk@$VERSION" version 2>/dev/null)" ]; then
+            echo "::notice::@teachfluence/sdk@$VERSION is already on npm; skipping."
+            exit 0
+          fi
+          npm publish -w @teachfluence/sdk
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Publish @teachfluence/cli
         if: ${{ !inputs.dry_run }}
-        run: npm publish -w @teachfluence/cli
+        run: |
+          VERSION=$(node -p "require('./packages/cli/package.json').version")
+          if [ -n "$(npm view "@teachfluence/cli@$VERSION" version 2>/dev/null)" ]; then
+            echo "::notice::@teachfluence/cli@$VERSION is already on npm; skipping."
+            exit 0
+          fi
+          npm publish -w @teachfluence/cli
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

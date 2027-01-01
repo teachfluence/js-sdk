@@ -1,0 +1,25 @@
+query SdkPublicMembers(
+  $organizationSlug: String!
+  $first: Int! = 100
+  $after: String
+) {
+  organization(slug: $organizationSlug) {
+    id
+    membersConnection(first: $first, after: $after, isPublic: true) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        node {
+          slug
+          givenName
+          lastName
+          title
+          image
+          publicPagePath
+        }
+      }
+    }
+  }
+}
